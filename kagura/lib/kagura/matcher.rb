@@ -21,8 +21,7 @@ module Kagura
       @node_sets = pattern.node_sets
       @enc = pattern.enc
       @deadline = deadline
-      @capture_nodes = {}
-      collect_captures(@root)
+      @targets = pattern.targets
     end
 
     def match(state)
@@ -30,13 +29,6 @@ module Kagura
     end
 
     private
-
-    def collect_captures(node)
-      return if node.nil?
-
-      @capture_nodes[node.capture_num] = node if node.type == :capture && node.capture_num.positive?
-      node.child_nodes.each { collect_captures(it) }
-    end
 
     def first_match(node, state, dir)
       each_match(node, state, dir) { |s| return s } # rubocop:disable Lint/UnreachableLoop
@@ -86,13 +78,7 @@ module Kagura
     def mode(node) = node.charset_mode
 
     def each_literal(node, state, dir)
-      codes = pattern_codes(node.buf)
-      if node.ignore_case?
-        target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
-        pos = read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
-      else
-        pos = read_codes(state, codes, state.pos, dir)
-      end
+      pos = read_value(node, state, pattern_codes(node.buf), dir)
       yield state.with(pos:) if pos
     end
 
@@ -200,7 +186,7 @@ module Kagura
       ends = []
       char = char_at(state, pos, dir)
       ends << char[1] if char && char_class.single?(char[0])
-      sequence_ends = char_class.strings.filter_map { read_sequence(node, state, it, pos, dir) }
+      sequence_ends = char_class.strings.filter_map { read_sequence(node, state, it, dir) }
       ends + sequence_ends.sort_by { (it - pos).abs }
     end
 
@@ -208,7 +194,7 @@ module Kagura
       pos = state.pos
       class_set = @node_sets.fetch(node)
       ends = class_set.sequence_keys.filter_map do |k|
-        to = read_sequence(node, state, k, pos, dir)
+        to = read_sequence(node, state, k, dir)
         [to, state.char_codes(*[pos, to].minmax).size] if to
       end
       longer = ends.select { it[1] >= 2 }.sort_by { -it[1] }.map(&:first)
@@ -217,7 +203,13 @@ module Kagura
       longer + ends.select { it[1].zero? }.map(&:first)
     end
 
-    def read_sequence(node, state, target, pos, dir)
+    def read_value(node, state, codes, dir)
+      target = node.ignore_case? ? codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) } : codes
+      read_sequence(node, state, target, dir)
+    end
+
+    def read_sequence(node, state, target, dir)
+      pos = state.pos
       return read_codes(state, target, pos, dir) unless node.ignore_case?
 
       read_folded(state, target, pos, dir, node.case_fold, mode(node))
@@ -249,26 +241,18 @@ module Kagura
     # A back reference does not come back to try the other groups when what
     # follows fails.
     def each_back_ref(node, state, dir)
-      pos = referred_values(node, state).lazy.filter_map { read_value(node, state, it, dir) }.first
-      yield state.with(pos:) if pos
-    end
+      referred_values(node, state).each do |from, to|
+        codes = state.char_codes(from, to)
+        next if codes.any?(&:nil?)
 
-    def read_value(node, state, value, dir)
-      codes = state.char_codes(value[0], value[1])
-      return if codes.any?(&:nil?)
-
-      if node.ignore_case?
-        target = codes.flat_map { @sets.fold(it, node.case_fold, mode(node)) }
-        read_folded(state, target, state.pos, dir, node.case_fold, mode(node))
-      else
-        read_codes(state, codes, state.pos, dir)
+        pos = read_value(node, state, codes, dir)
+        return yield state.with(pos:) if pos
       end
     end
 
     # The captures made in a call stay after it.
     def each_call(node, state, dir)
-      num = node.resolved_capture_num
-      target = num.zero? ? @root : @capture_nodes.fetch(num)
+      target = @targets.fetch(node.resolved_capture_num)
       each_match(target, state.with(depth: state.depth + 1), dir) do |s|
         yield s.with(depth: state.depth)
       end
@@ -303,14 +287,11 @@ module Kagura
     # `(?~X)` reads the longest part that includes no match of X, beginning and
     # ending in it, and gives back one character at a time.
     def each_absence(node, state, dir)
-      ends = state.boundaries.select { dir == :forward ? it >= state.pos : it <= state.pos }
-      ends = ends.sort_by { -(it - state.pos).abs }
-      ends.each do |to|
-        within = ends.select { (it - state.pos).abs <= (to - state.pos).abs }
-        next if within.any? { |from| includes_match?(node.child, state, from, to, dir) }
-
-        yield state.with(pos: to)
+      ends = state.each_boundary(state.pos, dir).to_a
+      last = (ends.size - 1).downto(0).find do |i|
+        i.downto(0).none? { |j| includes_match?(node.child, state, ends[j], ends[i], dir) }
       end
+      last&.downto(0) { |i| yield state.with(pos: ends[i]) }
     end
 
     def includes_match?(child, state, from, to, dir)
@@ -344,8 +325,8 @@ module Kagura
         char = char_at(state, pos, :forward)
         pos == state.size || (!char.nil? && char[0] == NEWLINE && char[1] == state.size)
       when :end_of_previous_match then pos == state.end_of_previous_match
-      when :word_boundary then word_before?(node, state, pos) != word_after?(node, state, pos)
-      when :non_word_boundary then word_before?(node, state, pos) == word_after?(node, state, pos)
+      when :word_boundary then word_boundary?(node, state, pos)
+      when :non_word_boundary then !word_boundary?(node, state, pos)
       when :grapheme_boundary then grapheme_boundary?(node, state, pos)
       when :non_grapheme_boundary then !grapheme_boundary?(node, state, pos)
       else raise NotImplementedError, "assertion #{node.assertion_type}"
@@ -359,14 +340,13 @@ module Kagura
       state.grapheme_boundaries(mode(node)).include?(pos)
     end
 
-    def word_after?(node, state, pos)
-      code = code_at(state, pos, :forward)
-      @sets.char_type?(code, :word, node.ascii_only?, true, mode(node))
+    def word_boundary?(node, state, pos)
+      word_at?(node, state, pos, :backward) != word_at?(node, state, pos, :forward)
     end
 
-    def word_before?(node, state, pos)
-      code = code_at(state, pos, :backward)
-      @sets.char_type?(code, :word, node.ascii_only?, true, mode(node))
+    def word_at?(node, state, pos, dir)
+      code = code_at(state, pos, dir)
+      @sets.property?(code, :word, node.ascii_only?, true, mode(node))
     end
 
     # A lookaround is atomic. The captures made in a positive one stay.

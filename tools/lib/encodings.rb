@@ -520,6 +520,11 @@ LIGHT_PARSER_SOURCES = %w[
   src/syntax/parse_light.c
   src/syntax/fragments.c
   src/syntax/lex.c
+  src/syntax/lex_char_class.c
+  src/syntax/lex_cursor.c
+  src/syntax/lex_escape.c
+  src/syntax/lex_group.c
+  src/syntax/lex_switch.c
   src/syntax/parser_state.c
   src/syntax/captures.c
   src/syntax/pbuf.c

@@ -66,6 +66,24 @@ static VALUE c_internal_parse_result_flat_class_exprs(VALUE self, VALUE result) 
   return converted;
 }
 
+ink_absence_t absence_get(VALUE value) {
+  VALUE hash = naraku_c_struct(value, 3);
+  ink_absence_t result = {
+    .flags = (ink_absence_flag_t)NUM2INT(NARAKU_C_FIELD(hash, "flags")),
+    .unanchored_start = NUM2UINT(NARAKU_C_FIELD(hash, "unanchored_start")),
+    .start = NUM2UINT(NARAKU_C_FIELD(hash, "start")),
+  };
+  return result;
+}
+
+VALUE absence_new(const ink_absence_t* value) {
+  VALUE hash = rb_hash_new();
+  rb_hash_aset(hash, ID2SYM(rb_intern("flags")), INT2NUM(value->flags));
+  rb_hash_aset(hash, ID2SYM(rb_intern("unanchored_start")), UINT2NUM(value->unanchored_start));
+  rb_hash_aset(hash, ID2SYM(rb_intern("start")), UINT2NUM(value->start));
+  return hash;
+}
+
 static void compile_options_get(VALUE value, compile_options_t* storage) {
   VALUE hash = naraku_c_struct(value, 7);
   ink_compile_options_t options = {
@@ -111,6 +129,7 @@ static VALUE c_internal_single_walk_program_body(VALUE arg) {
     .warnings = NUM2SIZET(field(ruby_counts, "warnings")),
     .groups = NUM2SIZET(field(ruby_counts, "groups")),
     .waiting = NUM2SIZET(field(ruby_counts, "waiting")),
+    .places = NUM2SIZET(field(ruby_counts, "places")),
   };
   VALUE ruby_facts = field(walked, "facts");
   ink_single_walk_facts_t facts = {
@@ -199,7 +218,7 @@ static VALUE c_internal_program_of_lowering(
     .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
     .num_units = NUM2SIZET(field(lowering, "num_units")),
     .num_places = NUM2SIZET(field(lowering, "num_places")),
-    .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
+    .prefilter = naraku_internal_prefilter_get(field(lowering, "prefilter")),
     .memo = memo_from_ruby(field(lowering, "memo"), keep),
     .memo_backward = RTEST(field(lowering, "memo_backward")),
     .nfa = nfa_from_ruby(field(lowering, "nfa"), keep),
@@ -228,7 +247,7 @@ c_internal_program_of_tree_lowering(VALUE self, VALUE result, VALUE enc, VALUE o
     .repeat_exits = usizes_from_ruby(field(lowering, "repeat_exits"), keep),
     .num_units = NUM2SIZET(field(lowering, "num_units")),
     .num_places = NUM2SIZET(field(lowering, "num_places")),
-    .prefilter = prefilter_fields_from_ruby(field(lowering, "prefilter")),
+    .prefilter = naraku_internal_prefilter_get(field(lowering, "prefilter")),
     .parts = tree_parts_from_ruby(field(lowering, "parts"), keep),
   };
   const nk_parse_result_t* parsed = naraku_c_parse_result_get(result);
@@ -517,8 +536,7 @@ static VALUE c_internal_pipeline_check_body(ink_compiler_t* compiler, ink_arena_
   ink_flat_class_expr_array_t* input1;
   flat_inputs(compiler, arena, args[2], &input0, &input1);
   bool input4 = RTEST(args[3]);
-  ink_pattern_checks_warning_array_t* output =
-    ink_pipeline_check(compiler, arena, input0, input1, input2, input3, input4);
+  ink_parser_warning_array_t* output = ink_pipeline_check(compiler, arena, input0, input1, input2, input3, input4);
   return warnings_to_ruby(output);
 }
 

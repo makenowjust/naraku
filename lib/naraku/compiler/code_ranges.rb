@@ -11,12 +11,10 @@ module Naraku
       # are not sorted again with the others.
       SORTED_SET = 8 #: usize
 
-      # @kikyo skip
-      ALL = [0..MAX_CODE].freeze #: Array[Range[Integer]]
-      # @kikyo skip
-      EMPTY = [].freeze #: Array[Range[Integer]]
-
       module_function
+
+      #: () -> Array[C::code_range]
+      def any_but_newline = [0..(Runtime::NEWLINE - 1), (Runtime::NEWLINE + 1)..MAX_CODE]
 
       # @kikyo c_ext
       #: (Array[C::code_range] ranges) -> Array[C::code_range]

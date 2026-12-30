@@ -25,7 +25,7 @@ module Kikyo
       def lookup(type_name, ns, table)
         *path, name = type_name.is_a?(::Array) ? type_name : [*type_name.namespace.path.map(&:to_s), type_name.name]
         key = table == :aliases ? name.to_sym : name.to_s
-        starts = type_name.is_a?(RBS::TypeName) && type_name.namespace.absolute? ? [@top] : ns.nesting
+        starts = type_name.is_a?(RBS::TypeName) && type_name.namespace.absolute? ? [@top] : Names.nesting(ns)
         starts.each do |start|
           found = path.reduce(start) { |n, part| n&.children&.[](part) }
           value = found&.public_send(table)&.[](key)
@@ -35,7 +35,7 @@ module Kikyo
       end
 
       def lookup_namespace(names, ns)
-        [*ns.nesting, @top].each do |start|
+        [*Names.nesting(ns), @top].each do |start|
           found = names.reduce(start) { |n, part| n&.children&.[](part) }
           return found if found
         end
@@ -124,9 +124,6 @@ module Kikyo
 
             member.literal
           end
-          c_enum = directives['c_enum']
-          return c_enum_type(c_enum, file, line, name, c_base, symbols, doc) if c_enum
-
           Types::Enum.new(name:, c: "#{c_base}_t", stem: c_base, prefix: c_base.upcase, symbols:, doc:)
         when RBS::Types::ClassInstance
           width = directives['bits'] or return resolve_class(type, ns, file, line, [], directives:)

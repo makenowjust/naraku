@@ -79,6 +79,26 @@ module Generators
 
     def to_initializer(to) = "{#{(to + ([0] * (3 - to.size))).map { hex(it) }.join(', ')}}"
 
+    def write_folds(out, prefix, folds, unfolds)
+      out.puts "static const ink_charset_fold_t #{prefix}_FOLDS[] = {"
+      folds.each do |fold|
+        flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
+        out.puts "  {#{hex(fold.code)}, #{flags}, #{fold.to.size}, #{to_initializer(fold.to)}},"
+      end
+      out.puts '  {0, 0, 0, {0, 0, 0}},' if folds.empty?
+      out.puts '};'
+      out.puts
+
+      out.puts "static const ink_charset_unfold_t #{prefix}_UNFOLDS[] = {"
+      unfolds.each do |fold|
+        flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
+        out.puts "  {#{to_initializer(fold.to)}, #{flags}, #{fold.to.size}, #{hex(fold.code)}},"
+      end
+      out.puts '  {{0, 0, 0}, 0, 0, 0},' if unfolds.empty?
+      out.puts '};'
+      out.puts
+    end
+
     class CompatTables
       # The indices are the bits in the tables of bytes.
       CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
@@ -178,7 +198,7 @@ module Generators
       def write_charset(out)
         write_header(out, '')
         write_props(out)
-        write_folds(out)
+        Charsets.write_folds(out, @prefix, @folds, @unfolds)
         write_byte_ctypes(out) if @byte_ctypes
 
         ConstantStart.write(out, @prefix, "#{@prefix}_CONSTANT_START", @constant_start, static: true)
@@ -219,26 +239,6 @@ module Generators
         @table.props.each do |prop|
           out.puts "  {NK_CHAR_PROP_#{prop.constant_name}, {#{prop.ranges.size}, #{@prefix}_#{prop.constant_name}, 0}},"
         end
-        out.puts '};'
-        out.puts
-      end
-
-      def write_folds(out)
-        out.puts "static const ink_charset_fold_t #{@prefix}_FOLDS[] = {"
-        @folds.each do |fold|
-          flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
-          out.puts "  {#{hex(fold.code)}, #{flags}, #{fold.to.size}, #{to_initializer(fold.to)}},"
-        end
-        out.puts '  {0, 0, 0, {0, 0, 0}},' if @folds.empty?
-        out.puts '};'
-        out.puts
-
-        out.puts "static const ink_charset_unfold_t #{@prefix}_UNFOLDS[] = {"
-        @unfolds.each do |fold|
-          flags = fold.full_only ? 'INK_CHARSET_FOLD_FULL_ONLY' : '0'
-          out.puts "  {#{to_initializer(fold.to)}, #{flags}, #{fold.to.size}, #{hex(fold.code)}},"
-        end
-        out.puts '  {{0, 0, 0}, 0, 0, 0},' if @unfolds.empty?
         out.puts '};'
         out.puts
       end

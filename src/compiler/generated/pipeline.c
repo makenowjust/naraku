@@ -32,7 +32,7 @@ ink_ir_t* ink_pipeline_compile(
   return ir;
 }
 
-ink_pattern_checks_warning_array_t* ink_pipeline_check(
+ink_parser_warning_array_t* ink_pipeline_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_flat_node_array_t* nodes,
@@ -43,7 +43,7 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_pattern_checks_warning_array_t* returned = NULL;
+  ink_parser_warning_array_t* returned = NULL;
   ink_usize_array_t* groups = ink_flat_nodes_groups_of(compiler, scratch, nodes);
   ink_names_t* names = (ink_names_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t));
   *names = (ink_names_t){0};
@@ -71,7 +71,7 @@ ink_pattern_checks_warning_array_t* ink_pipeline_check(
   ink_pattern_checks_init(checks, nodes, exprs, groups, names, char_sets);
   ink_pattern_checks_check(compiler, arena, checks, recursion);
   if (!warnings) {
-    returned = ink_pattern_checks_warning_array_new(compiler, arena);
+    returned = ink_parser_warning_array_new(compiler, arena);
     goto leave;
   }
   returned = ink_pattern_checks_warnings(compiler, arena, checks);
@@ -107,13 +107,15 @@ ink_ir_t* ink_pipeline_build(
   ink_nullable_t* nullable = (ink_nullable_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_nullable_t));
   *nullable = (ink_nullable_t){0};
   ink_nullable_init(compiler, scratch, nullable, nodes, groups);
-  ink_bool_array_t* inlined = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
+  ink_bool_array_t* inlined = NULL;
   if (optimize) {
     ink_inlined_calls_t* inlined_calls =
       (ink_inlined_calls_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_inlined_calls_t));
     *inlined_calls = (ink_inlined_calls_t){0};
     ink_inlined_calls_init(inlined_calls, nodes, groups);
     inlined = ink_inlined_calls_find(compiler, scratch, inlined_calls);
+  } else {
+    inlined = ink_bool_array_new_filled(compiler, scratch, nodes->len, false);
   }
   ink_tree_rewrites_t* rewrites =
     (ink_tree_rewrites_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_tree_rewrites_t));
@@ -191,7 +193,7 @@ ink_lowering_t* ink_pipeline_lower(
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memoize(compiler, arena, lowering, memo_backward);
-  ink_prefilter_fields_t prefilter = (ink_prefilter_fields_t){0};
+  ink_prefilter_t prefilter = (ink_prefilter_t){0};
   if (first_bytes == NULL) {
     prefilter = ink_prefilter_none();
   } else {
@@ -214,7 +216,7 @@ ink_lowering_t* ink_pipeline_lower(
     ink_automaton_absences_t absences_2 = ink_automaton_absences(compiler, arena, automaton);
     absences = (ink_automaton_absences_optional_t){.present = true, .value = absences_2};
   }
-  ink_lowering_add_automata(lowering, prefilter, nfa, ink_automaton_too_large(automaton), absences);
+  ink_lowering_add_automata(lowering, &prefilter, nfa, ink_automaton_too_large(automaton), absences);
   ink_pipeline_check_execution_settings(compiler, arena, lowering, settings);
   returned = lowering;
   ink_arena_release(scratch, scratch_mark);

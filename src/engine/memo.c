@@ -349,11 +349,8 @@ static size_t memo_find(const ink_match_state_t* state, size_t key, size_t pos, 
   return memo->slots[i].key == SIZE_MAX ? SIZE_MAX : i;
 }
 
-static ink_memo_result_t memo_reserve_slot(ink_match_state_t* state, nk_error_t* err) {
+static ink_memo_result_t memo_grow_slots(ink_match_state_t* state, nk_error_t* err) {
   ink_memo_table_t* memo = &state->extra->memo;
-  if (memo->slots_used < memo->slots_cap / 2) {
-    return INK_MEMO_NEW;
-  }
   size_t old_cap = memo->slots_cap;
   size_t cap = old_cap == 0 ? 64 : 2 * old_cap;
   if (cap < old_cap || cap > SIZE_MAX / sizeof(ink_memo_slot_t) || !memo_fits(state, cap * sizeof(ink_memo_slot_t))) {
@@ -372,7 +369,8 @@ static ink_memo_result_t memo_reserve_slot(ink_match_state_t* state, nk_error_t*
   memo->slots_cap = cap;
   for (size_t i = 0; i < old_cap; i++) {
     if (old[i].key != SIZE_MAX) {
-      slots[memo_slot(state, old[i].key, old[i].pos, memo->values + old[i].vals, old[i].nvals)] = old[i];
+      const size_t* vals = old[i].nvals == 0 ? NULL : memo->values + old[i].vals;
+      slots[memo_slot(state, old[i].key, old[i].pos, vals, old[i].nvals)] = old[i];
     }
   }
   NARAKU_XFREE_SIZED(old, old_cap * sizeof(ink_memo_slot_t));
@@ -418,8 +416,8 @@ static ink_memo_result_t memo_add_values(ink_match_state_t* state, size_t n, siz
   return INK_MEMO_NEW;
 }
 
-// The key has no slot, and `vals` are not in the values of the memo table.
-NARAKU_INLINE ink_memo_result_t memo_insert(
+// Find or insert a slot. `vals` are not in the values of the memo table.
+NARAKU_INLINE ink_memo_result_t memo_get_or_insert(
   ink_match_state_t* state,
   size_t key,
   size_t pos,
@@ -429,19 +427,31 @@ NARAKU_INLINE ink_memo_result_t memo_insert(
   nk_error_t* err
 ) {
   ink_memo_table_t* memo = &state->extra->memo;
-  ink_memo_result_t reserved = memo_reserve_slot(state, err);
-  if (reserved != INK_MEMO_NEW) {
-    return reserved;
+  size_t cap = memo->slots_cap;
+  size_t i = SIZE_MAX;
+  if (cap != 0) {
+    i = memo_slot(state, key, pos, vals, nvals);
+    if (memo->slots[i].key != SIZE_MAX) {
+      *index = i;
+      return INK_MEMO_NEW;
+    }
+  }
+  // Reuse the empty slot unless growing the table moves it.
+  if (memo->slots_used >= cap / 2) {
+    ink_memo_result_t grown = memo_grow_slots(state, err);
+    if (grown != INK_MEMO_NEW) {
+      return grown;
+    }
+    i = memo_slot(state, key, pos, vals, nvals);
   }
   size_t at = 0;
-  reserved = memo_add_values(state, nvals, &at, err);
-  if (reserved != INK_MEMO_NEW) {
-    return reserved;
-  }
   if (nvals > 0) {
+    ink_memo_result_t added = memo_add_values(state, nvals, &at, err);
+    if (added != INK_MEMO_NEW) {
+      return added;
+    }
     memcpy(memo->values + at, vals, nvals * sizeof(size_t));
   }
-  size_t i = memo_slot(state, key, pos, vals, nvals);
   ink_memo_slot_t* slot = &memo->slots[i];
   slot->key = key;
   slot->pos = pos;
@@ -482,8 +492,8 @@ static ink_memo_result_t memo_record_groups(
   if (added != INK_MEMO_NEW) {
     return added;
   }
-  size_t* values = memo->values + at;
   for (size_t j = 0; j < count; j++) {
+    size_t* values = memo->values + at;
     size_t n = list[j] / 4;
     values[3 * j] = entered[n] == stamp ? 4 * n : list[j];
     values[3 * j + 1] = caps[2 * n];
@@ -504,16 +514,11 @@ static ink_memo_result_t memo_entry_slot(
 ) {
   ink_memo_table_t* memo = &state->extra->memo;
   uint32_t nvals = 2 * prog->memo_location_groups[entry->location];
-  // The values of the memo table do not move while the slot is found.
-  const size_t* vals = nvals == 0 ? NULL : memo->values + entry->vals;
-  *index = memo_find(state, entry->key, entry->pos, vals, nvals);
-  if (*index != SIZE_MAX) {
-    return INK_MEMO_NEW;
+  if (nvals == 0) {
+    return memo_get_or_insert(state, entry->key, entry->pos, NULL, 0, index, err);
   }
-  if (nvals != 0) {
-    return INK_MEMO_SKIP;
-  }
-  return memo_insert(state, entry->key, entry->pos, NULL, 0, index, err);
+  *index = memo_find(state, entry->key, entry->pos, memo->values + entry->vals, nvals);
+  return *index == SIZE_MAX ? INK_MEMO_SKIP : INK_MEMO_NEW;
 }
 
 ink_memo_result_t ink_memo_settle(
@@ -757,12 +762,9 @@ ink_memo_result_t ink_memo_visit(
         vals[nvals++] = NK_UNSET;
       }
     }
-    slot = memo_find(state, key, pos, vals, nvals);
-    if (slot == SIZE_MAX) {
-      ink_memo_result_t inserted = memo_insert(state, key, pos, vals, nvals, &slot, err);
-      if (inserted != INK_MEMO_NEW) {
-        return inserted;
-      }
+    ink_memo_result_t got = memo_get_or_insert(state, key, pos, vals, nvals, &slot, err);
+    if (got != INK_MEMO_NEW) {
+      return got;
     }
     *value = memo->slots[slot].value;
     vals_at = memo->slots[slot].vals;

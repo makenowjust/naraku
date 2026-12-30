@@ -35,7 +35,9 @@ module EngineInsns
   WIDE_KIND = :level
 
   # `internal`: put after each program by the virtual machine.
-  Insn = Data.define(:name, :operands, :doc, :internal) do
+  # For `one_pass`, `:simple` instructions are always eligible, `:checked` instructions
+  # need a dedicated case in `prepare_instructions`, and `:unsupported` instructions rule out one-pass execution.
+  Insn = Data.define(:name, :operands, :doc, :internal, :one_pass) do
     def slots
       kinds = operands.values
       a = kinds.index { A_KINDS.include?(it) } || kinds.index { it != WIDE_KIND } if kinds.size > 1
@@ -46,12 +48,14 @@ module EngineInsns
     def units = slots.include?(:c) ? 2 : 1
   end
 
-  def self.insn(name, operands, doc, internal: false) = Insn.new(name:, operands:, doc:, internal:)
+  def self.insn(name, operands, doc, internal: false, one_pass: :unsupported)
+    Insn.new(name:, operands:, doc:, internal:, one_pass:)
+  end
 
   INSNS = [
-    insn(:match, {}, 'The match ends here: the matching succeeds.'),
-    insn(:fail, {}, 'Fails: the matching comes back to the last choice.'),
-    insn(:jump, { target: :label }, 'Moves to `target`.'),
+    insn(:match, {}, 'The match ends here: the matching succeeds.', one_pass: :simple),
+    insn(:fail, {}, 'Fails: the matching comes back to the last choice.', one_pass: :simple),
+    insn(:jump, { target: :label }, 'Moves to `target`.', one_pass: :checked),
     insn(:push, { target: :label },
          'Pushes a choice to come back to: `target`, at the current position.'),
     # An invalid character is read alone, out of a run, so that the heads of
@@ -64,12 +68,12 @@ module EngineInsns
          'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
          'iteration, bit 1 for the exit). Reads the characters of `set` while the iteration may, then moves to ' \
          'the next instruction if the exit may, or fails; the choices of the exit at the positions before them ' \
-         'where it may too are a run (RUN_BACK), or a choice for each.'),
+         'where it may too are a run (RUN_BACK), or a choice for each.', one_pass: :checked),
     insn(:split_peek, { peek: :peek, target: :label },
          'Looks up the byte at the current position (256 at the end of the string) in `peek`: its bit 0 tells ' \
          'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
          '`target` may. Goes on at the one that may; if both may, pushes a choice of `target` first. Fails if ' \
-         'neither may.'),
+         'neither may.', one_pass: :checked),
     insn(:loop_peek, { peek: :peek, target: :label, memo: :memo },
          'The head of a loop placed after its body: as SPLIT_PEEK, but the first branch (bit 0) is at ' \
          '`target`, and the rest (bit 1) at the next instruction. If both may, pushes a choice of the next ' \
@@ -79,17 +83,17 @@ module EngineInsns
     insn(:memo, { memo: :memo },
          'Visits the memo table at `memo`, if the matching uses it: a matching that reached its key (the ' \
          'position, and the values of the dependencies of the location) before does as it did from there; ' \
-         'otherwise it goes on at the next instruction.'),
+         'otherwise it goes on at the next instruction.', one_pass: :simple),
 
     # Characters
-    insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),
-    insn(:set, { set: :set }, 'Reads a character of `set`.'),
-    insn(:any, {}, 'Reads a character.'),
-    insn(:any_but_newline, {}, 'Reads a character other than the newline (U+000A).'),
+    insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).', one_pass: :simple),
+    insn(:set, { set: :set }, 'Reads a character of `set`.', one_pass: :simple),
+    insn(:any, {}, 'Reads a character.', one_pass: :simple),
+    insn(:any_but_newline, {}, 'Reads a character other than the newline (U+000A).', one_pass: :simple),
     insn(:grapheme_cluster, { mode: :mode },
          'Reads up to the next boundary of the grapheme clusters of the string, by the charset of `mode` (`\X`).'),
     insn(:str_fold, { str: :fold_str, fold: :fold },
-         'Reads the characters whose case foldings by `fold`, joined, are `str` (not empty).'),
+         'Reads the characters whose case foldings by `fold`, joined, are `str` (not empty).', one_pass: :simple),
 
     # Characters read backward, in a lookbehind
     insn(:str_back, { str: :str }, 'Reads the bytes of `str` (not empty) backward.'),
@@ -103,18 +107,20 @@ module EngineInsns
          'Reads backward the characters whose case foldings by `fold`, joined, are `str` (not empty).'),
 
     # Assertions
-    insn(:begin_line, {}, 'At the beginning of a line (`^`).'),
-    insn(:end_line, {}, 'At the end of a line (`$`).'),
-    insn(:begin_string, {}, 'At the beginning of the string (`\A`).'),
-    insn(:end_string, {}, 'At the end of the string (`\z`).'),
-    insn(:end_string_loose, {}, 'At the end of the string, or before a newline that ends it (`\Z`).'),
-    insn(:end_previous_match, {}, 'At the end of the previous match (`\G`).'),
+    insn(:begin_line, {}, 'At the beginning of a line (`^`).', one_pass: :simple),
+    insn(:end_line, {}, 'At the end of a line (`$`).', one_pass: :simple),
+    insn(:begin_string, {}, 'At the beginning of the string (`\A`).', one_pass: :simple),
+    insn(:end_string, {}, 'At the end of the string (`\z`).', one_pass: :simple),
+    insn(:end_string_loose, {}, 'At the end of the string, or before a newline that ends it (`\Z`).',
+         one_pass: :simple),
+    insn(:end_previous_match, {}, 'At the end of the previous match (`\G`).', one_pass: :simple),
     insn(:peek, { peek: :peek },
          'Where the bit 0 of the entry of the byte at the current position (256 at the end of the string) in ' \
-         '`peek` is set.'),
+         '`peek` is set.', one_pass: :simple),
     insn(:word_boundary, { word: :set },
-         'Between a character of `word` and one that is not (or an end of the string) (`\b`).'),
-    insn(:not_word_boundary, { word: :set }, 'Not between a character of `word` and one that is not (`\B`).'),
+         'Between a character of `word` and one that is not (or an end of the string) (`\b`).', one_pass: :simple),
+    insn(:not_word_boundary, { word: :set }, 'Not between a character of `word` and one that is not (`\B`).',
+         one_pass: :simple),
     insn(:grapheme_boundary, { mode: :mode },
          'At a boundary of the grapheme clusters of the string, by the charset of `mode` (`\y`).'),
     insn(:not_grapheme_boundary, { mode: :mode },
@@ -122,8 +128,9 @@ module EngineInsns
 
     # Captures
     insn(:capture_begin, { group: :capture },
-         'Enters the group: unsets it, and records the position where it begins.'),
-    insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.'),
+         'Enters the group: unsets it, and records the position where it begins.', one_pass: :simple),
+    insn(:capture_end, { group: :capture }, 'Leaves the group: sets it, from where it began to the current position.',
+         one_pass: :simple),
     insn(:capture_end_back, { group: :capture },
          'Leaves the group read backward: sets it, from the current position to where it began.'),
     insn(:keep, {}, 'Moves the beginning of the match to the current position (`\K`).'),

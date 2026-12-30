@@ -5,22 +5,8 @@ module Naraku
     # Lowers the IR to the instructions of a program of the virtual machine,
     # in the words of the engine, with the memo locations of the program.
     # @nodoc
-    class Lowering # rubocop:disable Metrics/ClassLength
+    class Lowering
       # @rbs!
-      #   # @kikyo c_enum: ink_opcode_t
-      #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
-      #               | :any | :any_but_newline | :grapheme_cluster | :str_fold | :str_back | :set_back | :any_back
-      #               | :any_but_newline_back | :grapheme_cluster_back | :str_fold_back | :begin_line | :end_line
-      #               | :begin_string | :end_string | :end_string_loose | :end_previous_match | :peek | :word_boundary
-      #               | :not_word_boundary | :grapheme_boundary | :not_grapheme_boundary | :capture_begin
-      #               | :capture_end | :capture_end_back | :keep | :back_ref | :back_ref_back | :back_ref_fold
-      #               | :back_ref_fold_back | :jump_if_set | :back_ref_level | :back_ref_level_back
-      #               | :back_ref_level_fold | :back_ref_level_fold_back | :jump_if_set_level | :repeat_init
-      #               | :repeat_greedy | :repeat_reluctant | :loop_enter | :repeat_end | :atomic_begin | :atomic_end
-      #               | :look_begin | :look_end | :neg_look_begin | :neg_look_end | :shortest_match_begin
-      #               | :shortest_match_from | :shortest_match_end | :before_shortest_match
-      #               | :loop_before_shortest_match | :call | :return
-      #
       #   type label_kind = :block | :stub
       #
       #   # @kikyo fields: kind index
@@ -29,11 +15,11 @@ module Naraku
       #   # @kikyo fields: insn operand label
       #   type fixup = [usize, usize, label]
       #
-      #   # @kikyo fields: block targets from rest
-      #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
+      #   # @kikyo fields: targets from rest
+      #   type stub = [Array[usize], usize, Array[FirstBytes::byte_set]]
       #
       #   # @kikyo fields: op operand body exit
-      #   type char_loop = [opcode, usize, usize, usize]
+      #   type char_loop = [Runtime::opcode_t, usize, usize, usize]
       #
       #   # @kikyo fields: insn block
       #   type memoized = [usize, usize]
@@ -52,10 +38,6 @@ module Naraku
       # No limit, for compatibility: `linear_time?` of Onigmo depends only on the structure of the pattern.
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = MAX_MEMO_KEYS #: u64
 
-      NEWLINE = 0x0A #: u32
-
-      NO_MEMO = 0xFF_FFFF #: u32
-
       attr_reader :ir #: IR
 
       # 0 for a repetition not laid out.
@@ -73,7 +55,7 @@ module Naraku
       # Whether a memo location is in a lookbehind.
       attr_reader :memo_backward #: bool
 
-      attr_reader :prefilter #: Prefilter::fields
+      attr_reader :prefilter #: Runtime::prefilter_t
 
       attr_reader :nfa #: Automaton::nfa?
 
@@ -100,8 +82,6 @@ module Naraku
       # @rbs @next_block: u32?
       # @rbs @peek_tables: Hash[peek_ways, usize]
       # @rbs @all_ways: usize?
-      # @rbs @any_set: usize?
-      # @rbs @any_but_newline_set: usize?
 
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
       #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
@@ -133,8 +113,6 @@ module Naraku
         @stubs = []
         @peek_tables = {}
         @all_ways = nil
-        @any_set = nil
-        @any_but_newline_set = nil
       end
 
       #: (C::Encoding enc) -> void
@@ -190,10 +168,10 @@ module Naraku
           end
 
           keys += n
-          linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
+          linear = false if block_deps.any? { it[0] == Runtime::MEMO_DEP_GROUP }
           start = starts[block_deps] ||= add_deps(deps, block_deps)
           @ir.check_parts(locations.size + 2)
-          Lowering.put_operand(@insns, insn, memo_operand(Lowering.code_at(@insns, insn)), locations.size)
+          Bytecode.put_operand(@insns, insn, Runtime.insn_memo_operand(Bytecode.code_at(@insns, insn)), locations.size)
           locations << [start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @num_places && keys <= @max_linear_keys
@@ -204,81 +182,13 @@ module Naraku
         @memo_backward = backward
       end
 
-      #: (Prefilter::fields prefilter, Automaton::nfa? nfa, bool nfa_too_large, Automaton::absences? absences) -> void
+      #: (Runtime::prefilter_t prefilter, Automaton::nfa? nfa, bool nfa_too_large, Automaton::absences? absences) -> void
       def add_automata(prefilter, nfa, nfa_too_large, absences)
         @prefilter = prefilter
         @nfa = nfa
         @nfa_too_large = nfa_too_large
         @absences = absences
       end
-
-      # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
-      # both may succeed from each.
-      #
-      #: (IR ir, Hash[peek_ways, usize] tables, FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
-      def self.peek_table_in(ir, tables, a, b)
-        return nil if (a & b) == FirstBytes::ANYTHING
-
-        tables[[a, b]] ||= ir.str(Runtime.peek_table(a, b))
-      end
-
-      #: (opcode op) -> usize
-      def self.units(op)
-        case op
-        when :loop_set, :loop_peek, :loop_before_shortest_match, :back_ref_level_fold, :back_ref_level_fold_back,
-             :jump_if_set_level
-          2
-        else 1
-        end
-      end
-
-      # Writes the instruction at the unit `unit` of `insns`, which has its
-      # units.
-      #
-      # @kikyo no_arena
-      #: (Array[Runtime::insn_t] insns, usize unit, opcode op, u32 a, u32 b, u32 c) -> void
-      def self.put_insn(insns, unit, op, a, b, c)
-        code = Runtime.insn_code(op)
-        insns[unit] = { words: [code, 0] }
-        insns[unit + 1] = { words: [0, 0] } if units(op) == 2
-        n = Runtime.insn_num_operands(code)
-        put_operand(insns, unit, 0, a) if n.positive?
-        put_operand(insns, unit, 1, b) if n > 1
-        put_operand(insns, unit, 2, c) if n > 2
-      end
-
-      # The operand `i` of the instruction at `unit` is `value`; a value above
-      # the slot of 24 bits is of a program that `Pipeline.check_parts` rejects.
-      #
-      # @kikyo no_arena
-      #: (Array[Runtime::insn_t] insns, usize unit, usize i, u32 value) -> void
-      def self.put_operand(insns, unit, i, value)
-        first = insns[unit][:words][0]
-        second = insns[unit][:words][1]
-        slot = Runtime.insn_operand_slot(first & 0xFF, i)
-        if slot.zero?
-          insns[unit] = { words: [(first & 0xFF) | ((value & NO_MEMO) << 8), second] }
-        elsif slot == 1
-          insns[unit] = { words: [first, value] }
-        else
-          insns[unit + 1] = { words: [value, insns[unit + 1][:words][1]] }
-        end
-      end
-
-      # @kikyo no_arena
-      #: (Array[Runtime::insn_t] insns, usize unit, usize i) -> u32
-      def self.operand(insns, unit, i)
-        first = insns[unit][:words][0]
-        slot = Runtime.insn_operand_slot(first & 0xFF, i)
-        return first >> 8 if slot.zero?
-        return insns[unit][:words][1] if slot == 1
-
-        insns[unit + 1][:words][0]
-      end
-
-      # @kikyo no_arena
-      #: (Array[Runtime::insn_t] insns, usize unit) -> u32
-      def self.code_at(insns, unit) = insns[unit][:words][0] & 0xFF
 
       private
 
@@ -372,7 +282,7 @@ module Naraku
         if @location
           @num_places += 1
           in_head = ops.empty? && loop_head?(block)
-          emit(:memo, NO_MEMO, 0, 0) if !in_head && memo_location
+          emit(Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0) if !in_head && memo_location
         end
         ops.each { emit_op(it) }
         emit_term(@ir.blocks[block].term, block)
@@ -438,10 +348,10 @@ module Naraku
       def emit_stubs
         i = 0 #: usize
         while i < @stubs.size
-          block, targets, from, rest = @stubs[i]
+          targets, from, rest = @stubs[i]
           @stub_starts << @num_units
-          choose(targets, from, rest, block)
-          emit(:jump, 0, 0, 0)
+          choose(targets, from, rest)
+          emit(Runtime::OP_JUMP, 0, 0, 0)
           label_operand(1, label(targets[from]))
           i += 1
         end
@@ -450,57 +360,57 @@ module Naraku
       #: (IR::op op) -> void
       def emit_op(op)
         case op
-        when IR::Str then emit(:str, op.str, 0, 0)
-        when IR::CharSet then emit(:set, op.set, 0, 0)
-        when IR::Any then emit(:any, 0, 0, 0)
-        when IR::AnyButNewline then emit(:any_but_newline, 0, 0, 0)
-        when IR::GraphemeCluster then emit(:grapheme_cluster, op.mode, 0, 0)
-        when IR::StrFold then emit(:str_fold, op.fold_str, op.fold, 0)
-        when IR::StrBack then emit(:str_back, op.str, 0, 0)
-        when IR::CharSetBack then emit(:set_back, op.set, 0, 0)
-        when IR::AnyBack then emit(:any_back, 0, 0, 0)
-        when IR::AnyButNewlineBack then emit(:any_but_newline_back, 0, 0, 0)
-        when IR::StrFoldBack then emit(:str_fold_back, op.fold_str, op.fold, 0)
-        when IR::GraphemeClusterBack then emit(:grapheme_cluster_back, op.mode, 0, 0)
+        when IR::Str then emit(Runtime::OP_STR, op.str, 0, 0)
+        when IR::CharSet then emit(Runtime::OP_SET, op.set, 0, 0)
+        when IR::Any then emit(Runtime::OP_ANY, 0, 0, 0)
+        when IR::AnyButNewline then emit(Runtime::OP_ANY_BUT_NEWLINE, 0, 0, 0)
+        when IR::GraphemeCluster then emit(Runtime::OP_GRAPHEME_CLUSTER, op.mode, 0, 0)
+        when IR::StrFold then emit(Runtime::OP_STR_FOLD, op.fold_str, op.fold, 0)
+        when IR::StrBack then emit(Runtime::OP_STR_BACK, op.str, 0, 0)
+        when IR::CharSetBack then emit(Runtime::OP_SET_BACK, op.set, 0, 0)
+        when IR::AnyBack then emit(Runtime::OP_ANY_BACK, 0, 0, 0)
+        when IR::AnyButNewlineBack then emit(Runtime::OP_ANY_BUT_NEWLINE_BACK, 0, 0, 0)
+        when IR::StrFoldBack then emit(Runtime::OP_STR_FOLD_BACK, op.fold_str, op.fold, 0)
+        when IR::GraphemeClusterBack then emit(Runtime::OP_GRAPHEME_CLUSTER_BACK, op.mode, 0, 0)
         when IR::Assert then emit(assertion_opcode(op.assertion), 0, 0, 0)
-        when IR::Peek then emit(:peek, op.table, 0, 0)
-        when IR::WordBoundary then emit(:word_boundary, op.set, 0, 0)
-        when IR::NotWordBoundary then emit(:not_word_boundary, op.set, 0, 0)
-        when IR::GraphemeBoundary then emit(:grapheme_boundary, op.mode, 0, 0)
-        when IR::NotGraphemeBoundary then emit(:not_grapheme_boundary, op.mode, 0, 0)
-        when IR::CaptureBegin then emit(:capture_begin, op.group, 0, 0)
-        when IR::CaptureEnd then emit(:capture_end, op.group, 0, 0)
-        when IR::CaptureEndBack then emit(:capture_end_back, op.group, 0, 0)
-        when IR::BackRef then emit(:back_ref, op.groups, 0, 0)
-        when IR::BackRefBack then emit(:back_ref_back, op.groups, 0, 0)
-        when IR::BackRefFold then emit(:back_ref_fold, op.groups, op.fold, 0)
-        when IR::BackRefFoldBack then emit(:back_ref_fold_back, op.groups, op.fold, 0)
-        when IR::BackRefLevel then emit(:back_ref_level, op.groups, op.level, 0)
-        when IR::BackRefLevelBack then emit(:back_ref_level_back, op.groups, op.level, 0)
-        when IR::BackRefLevelFold then emit(:back_ref_level_fold, op.groups, op.fold, op.level)
-        when IR::BackRefLevelFoldBack then emit(:back_ref_level_fold_back, op.groups, op.fold, op.level)
-        when IR::Keep then emit(:keep, 0, 0, 0)
-        when IR::RepeatInit then emit(:repeat_init, op.repeat, 0, 0)
-        when IR::AtomicBegin then emit(:atomic_begin, op.atomic, 0, 0)
-        when IR::AtomicEnd then emit(:atomic_end, op.atomic, 0, 0)
-        when IR::LookBegin then emit(:look_begin, op.look, 0, 0)
+        when IR::Peek then emit(Runtime::OP_PEEK, op.table, 0, 0)
+        when IR::WordBoundary then emit(Runtime::OP_WORD_BOUNDARY, op.set, 0, 0)
+        when IR::NotWordBoundary then emit(Runtime::OP_NOT_WORD_BOUNDARY, op.set, 0, 0)
+        when IR::GraphemeBoundary then emit(Runtime::OP_GRAPHEME_BOUNDARY, op.mode, 0, 0)
+        when IR::NotGraphemeBoundary then emit(Runtime::OP_NOT_GRAPHEME_BOUNDARY, op.mode, 0, 0)
+        when IR::CaptureBegin then emit(Runtime::OP_CAPTURE_BEGIN, op.group, 0, 0)
+        when IR::CaptureEnd then emit(Runtime::OP_CAPTURE_END, op.group, 0, 0)
+        when IR::CaptureEndBack then emit(Runtime::OP_CAPTURE_END_BACK, op.group, 0, 0)
+        when IR::BackRef then emit(Runtime::OP_BACK_REF, op.groups, 0, 0)
+        when IR::BackRefBack then emit(Runtime::OP_BACK_REF_BACK, op.groups, 0, 0)
+        when IR::BackRefFold then emit(Runtime::OP_BACK_REF_FOLD, op.groups, op.fold, 0)
+        when IR::BackRefFoldBack then emit(Runtime::OP_BACK_REF_FOLD_BACK, op.groups, op.fold, 0)
+        when IR::BackRefLevel then emit(Runtime::OP_BACK_REF_LEVEL, op.groups, op.level, 0)
+        when IR::BackRefLevelBack then emit(Runtime::OP_BACK_REF_LEVEL_BACK, op.groups, op.level, 0)
+        when IR::BackRefLevelFold then emit(Runtime::OP_BACK_REF_LEVEL_FOLD, op.groups, op.fold, op.level)
+        when IR::BackRefLevelFoldBack then emit(Runtime::OP_BACK_REF_LEVEL_FOLD_BACK, op.groups, op.fold, op.level)
+        when IR::Keep then emit(Runtime::OP_KEEP, 0, 0, 0)
+        when IR::RepeatInit then emit(Runtime::OP_REPEAT_INIT, op.repeat, 0, 0)
+        when IR::AtomicBegin then emit(Runtime::OP_ATOMIC_BEGIN, op.atomic, 0, 0)
+        when IR::AtomicEnd then emit(Runtime::OP_ATOMIC_END, op.atomic, 0, 0)
+        when IR::LookBegin then emit(Runtime::OP_LOOK_BEGIN, op.look, 0, 0)
         when IR::LookEnd
           @look_ends[op.look] = @num_units
-          emit(:look_end, op.look, 0, 0)
-        when IR::ShortestMatchFrom then emit(:shortest_match_from, op.shortest_match, 0, 0)
-        when IR::BeforeShortestMatch then emit(:before_shortest_match, op.shortest_match, 0, 0)
+          emit(Runtime::OP_LOOK_END, op.look, 0, 0)
+        when IR::ShortestMatchFrom then emit(Runtime::OP_SHORTEST_MATCH_FROM, op.shortest_match, 0, 0)
+        when IR::BeforeShortestMatch then emit(Runtime::OP_BEFORE_SHORTEST_MATCH, op.shortest_match, 0, 0)
         end
       end
 
-      #: (IR::assertion assertion) -> opcode
+      #: (IR::assertion assertion) -> Runtime::opcode_t
       def assertion_opcode(assertion)
-        case assertion # rubocop:disable Style/HashLikeCase
-        when :begin_line then :begin_line
-        when :end_line then :end_line
-        when :begin_string then :begin_string
-        when :end_string then :end_string
-        when :end_string_loose then :end_string_loose
-        when :end_previous_match then :end_previous_match
+        case assertion
+        when :begin_line then Runtime::OP_BEGIN_LINE
+        when :end_line then Runtime::OP_END_LINE
+        when :begin_string then Runtime::OP_BEGIN_STRING
+        when :end_string then Runtime::OP_END_STRING
+        when :end_string_loose then Runtime::OP_END_STRING_LOOSE
+        when :end_previous_match then Runtime::OP_END_PREVIOUS_MATCH
         end
       end
 
@@ -513,7 +423,7 @@ module Naraku
           raise 'a loop of a character without the first bytes' if first_bytes.nil?
 
           memo_location
-          emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), NO_MEMO)
+          emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), Runtime::NO_MEMO)
           jump(out)
           return
         end
@@ -523,40 +433,40 @@ module Naraku
         when IR::Split then split(term.blocks, block)
         when IR::Repeat
           memo_location
-          emit(term.greedy ? :repeat_greedy : :repeat_reluctant, term.repeat, NO_MEMO, 0)
+          emit(term.greedy ? Runtime::OP_REPEAT_GREEDY : Runtime::OP_REPEAT_RELUCTANT, term.repeat, Runtime::NO_MEMO, 0)
           @exit_labels[term.repeat] = label(term.exit)
-          emit(:loop_enter, term.repeat, 0, 0)
+          emit(Runtime::OP_LOOP_ENTER, term.repeat, 0, 0)
           raise 'the body of a repetition is not after its head' unless placed_next?(term.body)
         when IR::RepeatEnd
-          emit(:repeat_end, term.repeat, 0, 0)
+          emit(Runtime::OP_REPEAT_END, term.repeat, 0, 0)
           label_operand(2, label(term.head))
         when IR::NegLook
-          emit(:neg_look_begin, term.look, 0, 0)
+          emit(Runtime::OP_NEG_LOOK_BEGIN, term.look, 0, 0)
           label_operand(2, label(term.after))
           jump(term.body)
         when IR::NegLookEnd
           @look_ends[term.look] = @num_units
-          emit(:neg_look_end, term.look, 0, 0)
+          emit(Runtime::OP_NEG_LOOK_END, term.look, 0, 0)
         when IR::IfSet
-          emit(:jump_if_set, term.group, 0, 0)
+          emit(Runtime::OP_JUMP_IF_SET, term.group, 0, 0)
           label_operand(2, label(term.yes))
           jump(term.no)
         when IR::IfSetLevel
-          emit(:jump_if_set_level, term.group, term.level, 0)
+          emit(Runtime::OP_JUMP_IF_SET_LEVEL, term.group, term.level, 0)
           label_operand(3, label(term.yes))
           jump(term.no)
         when IR::Call
-          emit(:call, 0, 0, 0)
+          emit(Runtime::OP_CALL, 0, 0, 0)
           label_operand(1, label(term.target))
           jump(term.after)
-        when IR::Return then emit(:return, 0, 0, 0)
+        when IR::Return then emit(Runtime::OP_RETURN, 0, 0, 0)
         when IR::ShortestMatch
-          emit(:shortest_match_begin, term.shortest_match, 0, 0)
+          emit(Runtime::OP_SHORTEST_MATCH_BEGIN, term.shortest_match, 0, 0)
           label_operand(2, label(term.after))
           jump(term.body)
-        when IR::ShortestMatchEnd then emit(:shortest_match_end, term.shortest_match, 0, 0)
-        when IR::Match then emit(:match, 0, 0, 0)
-        when IR::Fail then emit(:fail, 0, 0, 0)
+        when IR::ShortestMatchEnd then emit(Runtime::OP_SHORTEST_MATCH_END, term.shortest_match, 0, 0)
+        when IR::Match then emit(Runtime::OP_MATCH, 0, 0, 0)
+        when IR::Fail then emit(Runtime::OP_FAIL, 0, 0, 0)
         else raise 'a block without its terminator'
         end
       end
@@ -566,24 +476,24 @@ module Naraku
         to = @ir.through(target)
         return if placed_next?(target) || placed_next?(to)
 
-        emit(:jump, 0, 0, 0)
+        emit(Runtime::OP_JUMP, 0, 0, 0)
         label_operand(1, label(to))
       end
 
       #: (Array[usize] targets, usize block) -> void
       def split(targets, block)
         case targets.size
-        when 0 then emit(:fail, 0, 0, 0)
+        when 0 then emit(Runtime::OP_FAIL, 0, 0, 0)
         when 1 then jump(targets[0])
         else
           rest = rest_bytes(targets, block)
           location = @location
           if !location.nil? && location == block && loop_peek?(targets)
             memo_location
-            emit(:loop_peek, peek_str(table(targets, 0, rest)), 0, NO_MEMO)
+            emit(Runtime::OP_LOOP_PEEK, peek_str(table(targets, 0, rest)), 0, Runtime::NO_MEMO)
             label_operand(2, label(@ir.through(targets[0])))
           else
-            choose(targets, 0, rest, block)
+            choose(targets, 0, rest)
             jump(targets[0])
           end
         end
@@ -592,16 +502,15 @@ module Naraku
       # The stub of the branches after the next one shares `rest` and
       # `targets`, so that a choice takes the memory and the time of its branches.
       #
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> void
-      def choose(targets, from, rest, block)
-        target =
-          targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, rest, block)
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> void
+      def choose(targets, from, rest)
+        target = targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, rest)
         table = table(targets, from, rest)
         if table.nil?
-          emit(:push, 0, 0, 0)
+          emit(Runtime::OP_PUSH, 0, 0, 0)
           label_operand(1, target)
         else
-          emit(:split_peek, table, 0, 0)
+          emit(Runtime::OP_SPLIT_PEEK, table, 0, 0)
           label_operand(2, target)
         end
       end
@@ -631,7 +540,11 @@ module Naraku
       end
 
       #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> u32?
-      def peek_table(a, b) = Lowering.peek_table_in(@ir, @peek_tables, a, b)
+      def peek_table(a, b)
+        return nil unless FirstBytes.peek_needed?(a, b)
+
+        @peek_tables[[a, b]] ||= @ir.str(Runtime.peek_table(a, b))
+      end
 
       #: (u32? table) -> usize
       def peek_str(table)
@@ -640,8 +553,7 @@ module Naraku
         cached = @all_ways
         return cached unless cached.nil?
 
-        bytes = Array.new(TreeRewrites::INK_PEEK_SIZE, 3) #: Array[u8]
-        all_ways = @ir.str(bytes.pack('C*'))
+        all_ways = @ir.str(FirstBytes.all_ways_table)
         @all_ways = all_ways
         all_ways
       end
@@ -699,52 +611,32 @@ module Naraku
           set = char_set_of(ops[0])
           return nil if set.nil?
 
-          return [:loop_set, set, body, out]
+          return [Runtime::OP_LOOP_SET, set, body, out]
         end
         return nil unless ops.size == 2 && ops[0].is_a?(IR::Any)
 
         second = ops[1]
         return nil unless second.is_a?(IR::BeforeShortestMatch)
 
-        [:loop_before_shortest_match, second.shortest_match, body, out]
+        [Runtime::OP_LOOP_BEFORE_SHORTEST_MATCH, second.shortest_match, body, out]
       end
 
       #: (IR::op op) -> u32?
       def char_set_of(op)
         case op
         when IR::CharSet then op.set
-        when IR::Any then any_set
-        when IR::AnyButNewline then any_but_newline_set
+        when IR::Any then @ir.char_sets.any
+        when IR::AnyButNewline then @ir.char_sets.any_but_newline
         when IR::Str
           bytes = @ir.strs[op.str]
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
-          @ir.set([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
+          @ir.char_sets.register([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
         end
       end
 
-      #: () -> usize
-      def any_set
-        cached = @any_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..CodeRanges::MAX_CODE])
-        @any_set = set
-        set
-      end
-
-      #: () -> usize
-      def any_but_newline_set
-        cached = @any_but_newline_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
-        @any_but_newline_set = set
-        set
-      end
-
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> label
-      def stub(targets, from, rest, block)
-        @stubs << [block, targets, from, rest]
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> label
+      def stub(targets, from, rest)
+        @stubs << [targets, from, rest]
         [:stub, @stubs.size - 1]
       end
 
@@ -792,24 +684,14 @@ module Naraku
         start
       end
 
-      #: (opcode op, u32 a, u32 b, u32 c) -> void
+      #: (Runtime::opcode_t op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
-        units = Lowering.units(op)
+        units = Runtime.insn_units(op)
         @ir.check_parts(@num_units + units)
         units.times { @insns << { words: [0, 0] } }
-        Lowering.put_insn(@insns, @num_units, op, a, b, c)
+        Bytecode.put_insn(@insns, @num_units, op, a, b, c)
         @last_insn = @num_units
         @num_units += units
-      end
-
-      # The operand that is the memo location of an instruction of `code`.
-      #
-      #: (u32 code) -> usize
-      def memo_operand(code)
-        return 0 if code == Runtime.insn_code(:memo)
-        return 1 if code == Runtime.insn_code(:repeat_greedy) || code == Runtime.insn_code(:repeat_reluctant)
-
-        2
       end
 
       #: (usize operand, label target) -> void
@@ -818,7 +700,7 @@ module Naraku
       end
 
       #: (usize at, usize operand, usize pc) -> void
-      def fix(at, operand, pc) = Lowering.put_operand(@insns, at, operand, pc)
+      def fix(at, operand, pc) = Bytecode.put_operand(@insns, at, operand, pc)
     end
   end
 end

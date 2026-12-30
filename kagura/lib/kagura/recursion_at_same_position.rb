@@ -18,36 +18,17 @@ module Kagura
 
     Edge = Data.define(:from, :call, :dir, :reading)
 
-    def initialize(root)
-      @root = root
-      @captures = {}
-      collect_captures(root)
+    def initialize(targets)
+      @targets = targets
       @nullable = nullable_groups
     end
 
     def find
-      edges = entered_groups.flat_map do |key|
-        calls = []
-        each_call(body(key[0]), key[1], Reading.start) { |call, dir, reading| calls << Edge.new(key, call, dir, reading) }
-        calls
-      end
+      edges = reachable_edges
       (empty_cycle_calls(edges) + two_way_cycle_calls(edges)).min_by(&:span_offset)
     end
 
     private
-
-    def collect_captures(node)
-      each_child(node) { collect_captures(it) }
-      @captures[node.capture_num] = node if node.type == :capture
-    end
-
-    def each_child(node, &)
-      return if node.nil?
-
-      node.child_nodes.each(&)
-    end
-
-    def body(num) = num.zero? ? @root : @captures.fetch(num)
 
     def target(edge) = [edge.call.resolved_capture_num, edge.dir]
 
@@ -55,8 +36,8 @@ module Kagura
       nullable = {}
       loop do
         changed = false
-        ([0] + @captures.keys).each do |num|
-          next if nullable[num] || !nullable?(body(num), nullable)
+        @targets.each do |num, body|
+          next if nullable[num] || !nullable?(body, nullable)
 
           nullable[num] = true
           changed = true
@@ -142,7 +123,7 @@ module Kagura
           reading = read_through(reading, child, dir)
         end
       else
-        each_child(node) { each_call(it, dir, reading, &) }
+        node.child_nodes.each { each_call(it, dir, reading, &) }
       end
     end
 
@@ -152,20 +133,25 @@ module Kagura
     }.freeze
     private_constant :LOOKAROUND_DIRS
 
-    def entered_groups
-      entered = { [0, :forward] => true }
-      queue = [[0, :forward]]
+    def reachable_edges
+      root = [0, :forward]
+      entered = { root => true }
+      queue = [root]
+      edges = []
       until queue.empty?
-        num, dir = queue.shift
-        each_call(body(num), dir, Reading.start) do |call, call_dir, _|
-          key = [call.resolved_capture_num, call_dir]
+        from = queue.shift
+        num, dir = from
+        each_call(@targets.fetch(num), dir, Reading.start) do |call, call_dir, reading|
+          edge = Edge.new(from, call, call_dir, reading)
+          edges << edge
+          key = target(edge)
           next if entered.key?(key)
 
           entered[key] = true
           queue << key
         end
       end
-      entered.keys
+      edges
     end
 
     def empty_cycle_calls(edges)

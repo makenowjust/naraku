@@ -251,6 +251,17 @@ static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, siz
   }
 }
 
+static size_t utf_16_char_head(const uint8_t* p, size_t n, size_t pos, bool big) {
+  size_t unit = pos & ~(size_t)1;
+  if (
+    unit >= 2 && unit + 2 <= n && IS_LOW_SURROGATE(unit16(p + unit, big)) &&
+    IS_HIGH_SURROGATE(unit16(p + unit - 2, big))
+  ) {
+    return unit - 2;
+  }
+  return unit;
+}
+
 size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
   if (pos >= n) {
     return n;
@@ -258,6 +269,7 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
 
   switch (s) {
     case NK_SCHEME_UTF_8:
+    case NK_SCHEME_WTF_8:
       return utf_8_char_head(p, pos);
     case NK_SCHEME_SHIFT_JIS:
       return shift_jis_char_head(p, pos);
@@ -277,41 +289,20 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_EMACS_MULE:
       return emacs_mule_char_head(p, n, pos);
     case NK_SCHEME_UTF_16LE:
+    case NK_SCHEME_WTF_16LE:
+      return utf_16_char_head(p, n, pos, false);
     case NK_SCHEME_UTF_16BE:
-    {
-      bool big = s == NK_SCHEME_UTF_16BE;
-      size_t unit = pos & ~(size_t)1;
-      if (
-        unit >= 2 && unit + 2 <= n && IS_LOW_SURROGATE(unit16(p + unit, big)) &&
-        IS_HIGH_SURROGATE(unit16(p + unit - 2, big))
-      ) {
-        return unit - 2;
-      }
-      return unit;
-    }
+    case NK_SCHEME_WTF_16BE:
+      return utf_16_char_head(p, n, pos, true);
     case NK_SCHEME_UTF_32LE:
     case NK_SCHEME_UTF_32BE:
       return pos & ~(size_t)3;
-    case NK_SCHEME_WTF_16LE:
-    case NK_SCHEME_WTF_16BE:
-    {
-      bool big = s == NK_SCHEME_WTF_16BE;
-      size_t unit = pos & ~(size_t)1;
-      if (
-        unit >= 2 && unit + 2 <= n && IS_LOW_SURROGATE(unit16(p + unit, big)) &&
-        IS_HIGH_SURROGATE(unit16(p + unit - 2, big))
-      ) {
-        return unit - 2;
-      }
-      return unit;
-    }
-    case NK_SCHEME_WTF_8:
-      return utf_8_char_head(p, pos);
     case NK_SCHEME_CESU_8:
     {
       // As UTF-8 without 4-byte sequences, and a low surrogate goes back to
       // the high surrogate before it.
-      size_t q = p[utf_8_char_head(p, pos)] >= 0xF0 ? pos : utf_8_char_head(p, pos);
+      size_t head = utf_8_char_head(p, pos);
+      size_t q = p[head] >= 0xF0 ? pos : head;
       if (
         q >= 3 && q + 2 < n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]) &&
         p[q - 3] == 0xED && p[q - 2] >= 0xA0 && p[q - 2] <= 0xAF && is_cont(p[q - 1])

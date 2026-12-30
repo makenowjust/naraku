@@ -5,6 +5,29 @@
 
 static size_t ink_ir_passed_to(ink_ir_t* self, size_t block);
 
+ink_usize_optional_t ink_ir_back_ref_groups(ink_ir_op_t op) {
+  switch (op.tag) {
+    case INK_IR_OP_BACK_REF:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref.groups};
+    case INK_IR_OP_BACK_REF_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_back.groups};
+    case INK_IR_OP_BACK_REF_FOLD:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_fold.groups};
+    case INK_IR_OP_BACK_REF_FOLD_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_fold_back.groups};
+    case INK_IR_OP_BACK_REF_LEVEL:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_back.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_FOLD:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_fold.groups};
+    case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
+      return (ink_usize_optional_t){.present = true, .value = op.as.back_ref_level_fold_back.groups};
+    default:
+      return (ink_usize_optional_t){.present = false};
+  }
+}
+
 void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t pattern_length) {
   (void)compiler;
   (void)arena;
@@ -17,9 +40,7 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, s
   self->fold_str_index = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   self->folds = (ink_ir_fold_array_t){NULL, 0, 0};
   self->fold_index = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  self->sets = (ink_code_range_array_array_t){NULL, 0, 0};
-  self->set_index = (ink_code_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  self->builtin_sets = (ink_ir_builtin_set_array_t){NULL, 0, 0};
+  self->char_sets = NULL;
   self->group_lists = (ink_u32_array_array_t){NULL, 0, 0};
   self->group_list_index = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   self->repeats = (ink_ir_repetition_array_t){NULL, 0, 0};
@@ -33,11 +54,38 @@ void ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, s
   self->current_region = UINT64_MAX;
 }
 
-void ink_ir_check_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count) {
-  (void)arena;
-  if (count > INK_IR_MAX_PARTS) {
-    ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, self->pattern_length);
+ink_char_set_table_t* ink_ir_char_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self) {
+  ink_char_set_table_t* cached = self->char_sets;
+  if (cached != NULL) {
+    return cached;
   }
+  ink_char_set_table_t* table =
+    (ink_char_set_table_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_char_set_table_t));
+  *table = (ink_char_set_table_t){0};
+  ink_char_set_table_init(compiler, arena, table, self->pattern_length);
+  self->char_sets = table;
+  return table;
+}
+
+ink_code_range_array_t*
+ink_ir_ranges_for_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t set) {
+  (void)arena;
+  ink_char_set_table_t* table = self->char_sets;
+  if (table == NULL) {
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
+  }
+  return ink_char_set_table_at(table, set);
+}
+
+void ink_ir_check_part_count(ink_compiler_t* compiler, ink_arena_t* arena, size_t count, size_t pattern_length) {
+  (void)arena;
+  if (count > INK_MAX_PARTS) {
+    ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, pattern_length);
+  }
+}
+
+void ink_ir_check_parts(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count) {
+  ink_ir_check_part_count(compiler, arena, count, self->pattern_length);
 }
 
 size_t ink_ir_part_index(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t count) {
@@ -251,68 +299,6 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
     .charset_mode = charset_mode,
     .case_fold = (nk_case_fold_t){.kind = kind, .locale = locale},
   };
-}
-
-size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_code_range_array_t* ranges) {
-  size_t set = ink_code_range_array_to_usize_map_fetch(&self->set_index, ranges, self->sets.len);
-  if (set < self->sets.len) {
-    return set;
-  }
-  ink_code_range_array_t* key = ink_code_range_array_frozen_dup(compiler, arena, ranges);
-  ink_code_range_array_array_push(compiler, arena, &self->sets, key);
-  set = ink_ir_part_index(compiler, arena, self, self->sets.len);
-  ink_code_range_array_to_usize_map_put(compiler, arena, &self->set_index, key, set);
-  return set;
-}
-
-void ink_ir_note_builtin(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* self,
-  ink_code_range_array_t* ranges,
-  uint32_t key
-) {
-  bool found = false;
-  for (size_t i = 0; i < self->builtin_sets.len; i++) {
-    ink_ir_builtin_set_t item = self->builtin_sets.items[i];
-    if (item.key == key) {
-      found = true;
-      break;
-    }
-  }
-  if (found) {
-    return;
-  }
-  size_t set = ink_code_range_array_to_usize_map_fetch(&self->set_index, ranges, self->sets.len);
-  bool either = set == self->sets.len;
-  if (!either) {
-    bool found_2 = false;
-    for (size_t i = 0; i < self->builtin_sets.len; i++) {
-      ink_ir_builtin_set_t item = self->builtin_sets.items[i];
-      if (item.set == set) {
-        found_2 = true;
-        break;
-      }
-    }
-    either = found_2;
-  }
-  if (either) {
-    return;
-  }
-  ink_ir_builtin_set_array_room(compiler, arena, &self->builtin_sets);
-  self->builtin_sets.items[self->builtin_sets.len] = (ink_ir_builtin_set_t){.set = set, .key = key};
-  self->builtin_sets.len++;
-}
-
-uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set) {
-  for (size_t i = 0; i < self->builtin_sets.len; i++) {
-    size_t s = self->builtin_sets.items[i].set;
-    uint32_t key = self->builtin_sets.items[i].key;
-    if (s == set) {
-      return key;
-    }
-  }
-  return UINT64_MAX;
 }
 
 size_t ink_ir_group_list(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* nums) {

@@ -75,7 +75,7 @@ module Kikyo
         end
 
         offset = instance.record.offset
-        index = arith(:-, index, int_literal(offset, index.type, node), node) if offset.positive?
+        index = integer_operation(:-, index, int_literal(offset, index.type, node), node) if offset.positive?
         item = IR::Element.new(instance, index, :checked, node)
         item = IR::Unwrap.new(item, node) if elem.is_a?(Types::Optional)
         IR::Return.new(coerce(item, result, node), node)

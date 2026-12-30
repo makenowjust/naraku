@@ -15,9 +15,6 @@ module Naraku
       #   # @kikyo bits: 257
       #   type byte_set = Integer
       #
-      #   # @kikyo fields: fold_str fold
-      #   type folded_str = [usize, usize]
-      #
       #   # @kikyo fields: block op
       #   type op_place = [usize, usize]
       #
@@ -28,11 +25,9 @@ module Naraku
       END_OF_STRING = 1 << 256 #: byte_set
       ANYTHING = ALL_BYTES | END_OF_STRING #: byte_set
 
-      NEWLINE = 0x0A #: u32
-
       # @rbs @ir: IR
       # @rbs @sets: Hash[usize, byte_set]
-      # @rbs @fold_strs: Hash[folded_str, byte_set]
+      # @rbs @fold_strs: Hash[IR::folded_str, byte_set]
       # @rbs @peeks: Hash[usize, byte_set]
       # @rbs @short_strs: Hash[op_place, byte_set]
       # @rbs @bits: FirstByteSets
@@ -81,6 +76,21 @@ module Naraku
       #: (usize str) -> byte_set
       def peek_bits(str)
         @peeks[str] ||= FirstByteSets.table_bits(@ir.strs[str])
+      end
+
+      # A split can omit its table if neither branch can be ruled out.
+      #
+      #: (byte_set a, byte_set b) -> bool
+      def self.peek_needed?(a, b) = (a & b) != ANYTHING
+
+      # Loop instructions always take a table, even when both ways are open.
+      #
+      #: () -> String
+      def self.all_ways_table = Runtime.peek_table(ANYTHING, ANYTHING)
+
+      #: (C::Encoding enc) -> bool
+      def self.ascii_compatible?(enc)
+        C.scheme_info(C.encoding_t(enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
       end
 
       #: (C::Encoding enc) -> bool
@@ -211,18 +221,17 @@ module Naraku
         op = @ir.blocks[block].ops[index]
         case op
         when IR::Str then str_bits(block, index, @ir.strs[op.str])
-        when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.sets[op.set])
+        when IR::CharSet then @sets[op.set] ||= @bits.set(@ir.ranges_for_set(op.set))
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
         when IR::AnyButNewline then @bits.any_but_newline
-        when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
-             IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
-             IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
+        when IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::GraphemeClusterBack,
+             IR::StrFoldBack, IR::AtomicEnd
           ANYTHING
         when IR::LookEnd then end_look(op.look, value)
         when IR::Peek then @units ? value : value & peek_bits(op.table)
         when IR::LookBegin then @ir.looks[op.look][2] ? @after_looks[op.look] : value & @after_looks[op.look]
-        else value
+        else IR.back_ref_groups(op).nil? ? value : ANYTHING
         end
       end
 

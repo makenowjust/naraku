@@ -39,13 +39,13 @@ void ink_pattern_checks_check(
   ink_pattern_checks_check_names(compiler, arena, self);
 }
 
-ink_pattern_checks_warning_array_t*
+ink_parser_warning_array_t*
 ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_pattern_checks_warning_array_t* returned = NULL;
+  ink_parser_warning_array_t* returned = NULL;
   const ink_flat_class_expr_t* expr = NULL;
-  ink_pattern_checks_warning_array_t* warnings = ink_pattern_checks_warning_array_new(compiler, arena);
+  ink_parser_warning_array_t* warnings = ink_parser_warning_array_new(compiler, arena);
   for (size_t i = 0; i < self->nodes->len; i++) {
     const ink_flat_node_t* node = &self->nodes->items[i];
     if (node->type != NK_NODE_TYPE_CHAR_CLASS) {
@@ -58,8 +58,8 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
     while (d < found->len || c < complements->len) {
       if (c == complements->len || (d < found->len && found->items[d] <= complements->items[c])) {
         expr = &self->exprs->items[found->items[d]];
-        ink_pattern_checks_warning_array_room(compiler, arena, warnings);
-        warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
+        ink_parser_warning_array_room(compiler, arena, warnings);
+        warnings->items[warnings->len] = (nk_parser_warning_t){
           .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
           .offset = expr->span_offset,
           .length = expr->span_length,
@@ -69,8 +69,8 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
         d += 1;
       } else {
         expr = &self->exprs->items[complements->items[c]];
-        ink_pattern_checks_warning_array_room(compiler, arena, warnings);
-        warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
+        ink_parser_warning_array_room(compiler, arena, warnings);
+        warnings->items[warnings->len] = (nk_parser_warning_t){
           .warning = NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
           .offset = expr->span_offset,
           .length = expr->span_length,

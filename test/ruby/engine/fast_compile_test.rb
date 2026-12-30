@@ -184,6 +184,13 @@ class EngineUpgradeTest < Minitest::Test
     refute regexp.program.upgraded?
   end
 
+  def test_repeated_optional_child
+    regexp = new_regexp('(?:a?)*b')
+    assert_equal [[1, 4]], search(regexp, 'xaab')
+    assert_equal [[0, 1]], search(regexp, 'b')
+    assert_nil search(regexp, 'aaa')
+  end
+
   def test_settings_of_the_full_compile
     ['(**no_backtrack)(a|b)*c', '(**must_be_memoizable)(a|b)*c'].each do |source|
       refute new_regexp(source).program.fast_compile?, source

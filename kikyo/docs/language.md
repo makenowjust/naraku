@@ -5,11 +5,11 @@ Kikyo translates a typed subset of Ruby, and reports anything outside it as an e
 ## Types
 
 - `u8`, `u16`, `u32`, `u64`, `i32`, `i64`, `usize`, `bool`, `String` (a string of bytes), `Array[T]`, `Hash[K, V]`, `Set[T]`, and the classes of the translated files;
-- an enum, `type kind = :ranges | :strings`, which is the enum `X_t` of the C API with `@kikyo c_enum: X_t` before it: each symbol is the enumerator of its name after the prefix that the enumerators share;
+- an enum of symbols, `type kind = :ranges | :strings`;
 - a tuple, `type key = [u32, C::charset_mode_t]`, whose fields in C are named by `@kikyo fields: prop mode`;
 - a union of Data classes, `type term = Goto | Split`;
 - a set of `N` bits, `type byte_set = Integer` with `@kikyo bits: N`;
-- `T?`, except for the sets of the C API; `bool?` uses 0 for false, 1 for true and 2 for nil; `nil` of an enum is the value after its symbols in C, or after the enumerators of `X_t` for `@kikyo c_enum: X_t`, which must be an `int`, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
+- `T?`, except for the sets of the C API; `bool?` uses 0 for false, 1 for true and 2 for nil; `nil` of an enum is the value after its symbols in C, and `nil` of a set of `N` bits is the set of the bit `N` alone, which no set of `N` bits has, so `N` is not a multiple of 64;
 - the types of the C API (`C::case_fold_t`, `C::Encoding`, `C::code_range`).
 
 In the C API, an integer type named after an enum `X_t` is of that enum: `X_set_t` is a set of the values of `X_t`, each of 1 bit, like a set of bits of `@kikyo bits: N` but without `>>`, `bit_length` and the count, and the enumerators of `X_t` are of it; `X_value_t` holds one value of `X_t`, and is of the type of `X_t`.

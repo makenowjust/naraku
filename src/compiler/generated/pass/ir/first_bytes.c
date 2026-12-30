@@ -63,7 +63,7 @@ void ink_first_bytes_init(
   self->ir = ir;
   self->units = units;
   self->sets = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
-  self->fold_strs = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  self->fold_strs = (ink_ir_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->peeks = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   self->short_strs = (ink_first_bytes_op_place_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   ink_first_byte_sets_t* first_byte_sets =
@@ -127,6 +127,25 @@ ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
     ink_usize_to_first_bytes_byte_set_map_put_with_hash(compiler, arena, &self->peeks, str, hash, cached);
   }
   return cached;
+}
+
+bool ink_first_bytes_peek_needed(ink_first_bytes_byte_set_t a, ink_first_bytes_byte_set_t b) {
+  return !ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING);
+}
+
+ink_u8_array_t* ink_first_bytes_all_ways_table(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_first_bytes_byte_set_t bits = INK_FIRST_BYTES_ANYTHING;
+  ink_first_bytes_byte_set_t bits_2 = INK_FIRST_BYTES_ANYTHING;
+  ink_u8_array_t* peek_table = NULL;
+  uint8_t table[INK_PEEK_TABLE_LEN];
+  size_t count = ink_peek_table(bits.words, 5, bits_2.words, 5, table);
+  INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
+  peek_table = ink_u8_array_from(compiler, arena, table, count);
+  return peek_table;
+}
+
+bool ink_first_bytes_ascii_compatible(const nk_encoding_t* enc) {
+  return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 bool ink_first_bytes_units(const nk_encoding_t* enc) {
@@ -361,7 +380,8 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       if (index_2 < self->sets.len) {
         cached = self->sets.entries[index_2].value;
       } else {
-        cached = ink_first_byte_sets_set(compiler, arena, self->bits, self->ir->sets.items[op.as.char_set.set]);
+        ink_code_range_array_t* ranges_for_set = ink_ir_ranges_for_set(compiler, arena, self->ir, op.as.char_set.set);
+        cached = ink_first_byte_sets_set(compiler, arena, self->bits, ranges_for_set);
         ink_usize_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
@@ -376,16 +396,15 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_STR_FOLD:
     {
       ink_first_bytes_byte_set_t cached_2 = (ink_first_bytes_byte_set_t){0};
-      ink_first_bytes_folded_str_t key =
-        (ink_first_bytes_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
+      ink_ir_folded_str_t key = (ink_ir_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
       uint64_t hash_2;
-      size_t index_3 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
+      size_t index_3 = ink_ir_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
       if (index_3 < self->fold_strs.len) {
         cached_2 = self->fold_strs.entries[index_3].value;
       } else {
         cached_2 =
           ink_first_bytes_fold_first_bytes(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+        ink_ir_folded_str_to_first_bytes_byte_set_map_put_with_hash(
           compiler,
           arena,
           &self->fold_strs,
@@ -401,14 +420,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       return INK_FIRST_BYTES_ALL_BYTES;
     case INK_IR_OP_ANY_BUT_NEWLINE:
       return ink_first_byte_sets_any_but_newline(self->bits);
-    case INK_IR_OP_BACK_REF:
-    case INK_IR_OP_BACK_REF_BACK:
-    case INK_IR_OP_BACK_REF_FOLD:
-    case INK_IR_OP_BACK_REF_FOLD_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL:
-    case INK_IR_OP_BACK_REF_LEVEL_BACK:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD:
-    case INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK:
     case INK_IR_OP_STR_BACK:
     case INK_IR_OP_CHAR_SET_BACK:
     case INK_IR_OP_ANY_BACK:
@@ -441,7 +452,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       return value_3;
     }
     default:
-      return value;
+      return !ink_ir_back_ref_groups(op).present ? value : INK_FIRST_BYTES_ANYTHING;
   }
 }
 

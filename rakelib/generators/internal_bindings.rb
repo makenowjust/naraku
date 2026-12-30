@@ -13,7 +13,7 @@ module Generators
 
     RUNTIME_ENUMS = {
       'compiler' => %w[ink_flat_node_flag_t ink_flat_class_expr_flag_t],
-      'engine' => %w[ink_nfa_op_t ink_prefilter_kind_t ink_prefilter_flag_t ink_absence_flag_t],
+      'engine' => %w[ink_opcode_t ink_memo_dep_kind_t ink_nfa_op_t ink_prefilter_kind_t ink_prefilter_flag_t ink_absence_flag_t],
     }.freeze
 
     COMPILER_CALLS = {
@@ -47,7 +47,7 @@ module Generators
         mapping,
         inputs: {
           'bool' => 'RTEST', '_Bool' => 'RTEST',
-          %w[size_t op] => 'opcode_of', 'ink_opcode_t' => 'opcode_from_symbol',
+          %w[size_t op] => 'opcode_of',
           'const nk_encoding_t *' => 'naraku_encoding_get', 'nk_encoding_cache_t *' => 'naraku_c_encoding_cache_get',
           'nk_charset_mode_t' => 'naraku_c_charset_mode', 'nk_case_fold_t' => 'naraku_c_case_fold_get',
           'const nk_parse_result_t *' => 'naraku_c_parse_result_get',
@@ -75,7 +75,7 @@ module Generators
         Programs.new(emitter, headers).compiler(out, compiler_methods)
         compiler(out, compiler_methods)
       when 'engine'
-        direct(out, runtime, %w[insn_code insn_num_operands insn_units insn_operand_slot])
+        direct(out, runtime, %w[insn_num_operands insn_operand_slot insn_units insn_memo_operand])
         direct(out, engine, %w[insn_count program_has_nfa program_has_dfa match_state_set_memo_mode match_state_set_engine
                                match_state_memo_visits match_state_absence_reads match_state_engines_used program_upgrade
                                match_by_state match_backward_by_state match_again])
@@ -167,7 +167,7 @@ module Generators
           'ink_code_range_array_t*' => 'ranges_to_ruby', 'bool' => 'NK_RBOOL', 'ink_usize_optional_t?' => 'optional_size_to_ruby',
           'ink_names_prop_name_t' => 'prop_name_to_ruby', 'ink_names_char_name_t' => 'char_name_to_ruby',
           'ink_u32_array_array_t*' => 'code_lists_to_ruby', 'ink_char_sets_char_set_t' => 'char_set_to_ruby',
-          'ink_bool_array_t*' => 'bools_to_ruby', 'ink_pattern_checks_warning_array_t*' => 'warnings_to_ruby'
+          'ink_bool_array_t*' => 'bools_to_ruby', 'ink_parser_warning_array_t*' => 'warnings_to_ruby'
         }
       )
       methods.merge!(exported) { |name| raise "duplicate binding #{name}" }

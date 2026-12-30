@@ -40,7 +40,7 @@ module Naraku
       #
       # @kikyo c_ext
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, C::Encoding enc,
-      #   C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
+      #   C::EncodingCache encoding_cache, bool warnings) -> Array[C::parser_warning_t]
       def check(nodes, exprs, enc, encoding_cache, warnings)
         groups = FlatNodes.groups_of(nodes)
         names = Names.new(enc)
@@ -64,8 +64,7 @@ module Naraku
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(nodes, exprs, enc, encoding_cache, names, folds)
         nullable = Nullable.new(nodes, groups)
-        inlined = Array.new(nodes.size, false)
-        inlined = InlinedCalls.new(nodes, groups).find if optimize
+        inlined = optimize ? InlinedCalls.new(nodes, groups).find : Array.new(nodes.size, false)
         rewrites = TreeRewrites.new(nodes, groups, enc, char_sets, nullable, inlined)
         builder = Builder.new(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined, pattern_length)
         builder.build_pattern(num_captures)

@@ -13,7 +13,7 @@ module Kikyo
           when 'Hash' then %w[compare_by_identity]
           else %w[bits]
           end
-        when RBS::Types::Union then %w[c_enum method_set]
+        when RBS::Types::Union then %w[method_set]
         else []
         end
       end

@@ -10,19 +10,27 @@ module Kikyo
 
       private
 
-      # The result is of the type of the operands if it has its range, of `i64` if the operands are of 32 bits or
-      # less, and otherwise of that type, with `overflow`.
-      def arith(op, left, right, node)
+      def integer_operation(op, left, right, node)
         left = expression_literal(left, right)
         right = expression_literal(right, left)
         [left, right].each do |operand|
-          raise error(node, "#{op} of #{operand.type}") unless operand.type.is_a?(Types::Int) || operand.type.is_a?(Types::Literal)
+          raise error(node, "#{op} of #{operand.type}") unless int_like?(operand)
+        end
+        if %i[/ %].include?(op)
+          divisor = range_of(right)
+          raise error(node, "#{op} requires a positive divisor") if divisor.begin.negative? || divisor.end <= 0
         end
         if left.type.is_a?(Types::Literal) && right.type.is_a?(Types::Literal)
           value = left.value.public_send(op, right.value)
           return IR::IntLit.new(value, Types::Literal.new(value), node)
         end
 
+        ARITH_OPS.include?(op) ? arith(op, left, right, node) : bitwise(op, left, right, node)
+      end
+
+      # The result is of the type of the operands if it has its range, of `i64` if the operands are of 32 bits or
+      # less, and otherwise of that type, with `overflow`.
+      def arith(op, left, right, node)
         lr = range_of(left)
         rr = range_of(right)
         # Arithmetic right shifts round down, as Ruby integer division does.
@@ -32,8 +40,6 @@ module Kikyo
           return bitwise(:>>, left, shift, node)
         end
         if %i[/ %].include?(op)
-          raise error(node, "#{op} requires a positive divisor") if rr.begin.negative? || rr.end <= 0
-
           # A divisor that may be 0 is asserted not to be.
           if rr.begin.zero?
             right = IR::Divisor.new(right, right.type, 1..rr.end, right.node)
@@ -167,24 +173,14 @@ module Kikyo
       def operator_value(current, node)
         op = node.binary_operator
         return bitwise_assign(op, current, node) if BITWISE_OPS.include?(op)
-        return coerce(bitwise(op, current, expression(node.value), node), current.type, node) if op == :<< && current.type.is_a?(Types::Int)
+        return bitwise_assign(op, current, node) if op == :<< && current.type.is_a?(Types::Int)
         raise error(node, "the operator #{op}= is out of the subset") unless ARITH_OPS.include?(op)
 
-        coerce(arith(op, current, expression(node.value, current.type), node), current.type, node)
+        coerce(integer_operation(op, current, expression(node.value, current.type), node), current.type, node)
       end
 
       # A shift by the width of the type or more is asserted not to be, as C does not define it.
       def bitwise(op, left, right, node)
-        left = expression_literal(left, right)
-        right = expression_literal(right, left)
-        [left, right].each do |operand|
-          raise error(node, "#{op} of #{operand.type}") unless operand.type.is_a?(Types::Int) || operand.type.is_a?(Types::Literal)
-        end
-        if left.type.is_a?(Types::Literal) && right.type.is_a?(Types::Literal)
-          value = left.value.public_send(op, right.value)
-          return IR::IntLit.new(value, Types::Literal.new(value), node)
-        end
-
         lr = range_of(left)
         rr = range_of(right)
         if lr.begin.negative? && rr.begin >= 0 && op == :>> && rr.end < 64
@@ -245,7 +241,7 @@ module Kikyo
           right = value(node.value, op == :>> ? Types::USIZE : current.type)
           return IR::BitsOp.new(op, current, right, node)
         end
-        coerce(bitwise(op, current, expression(node.value), node), current.type, node)
+        coerce(integer_operation(op, current, expression(node.value), node), current.type, node)
       end
 
       def bits_literal(node, type)

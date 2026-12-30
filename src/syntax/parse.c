@@ -49,25 +49,6 @@ heap_array_reserve(ink_parser_t* parser, void** elems, void* inline_elems, size_
   return NK_SUCCESS;
 }
 
-/**
- * The depth of parsing is the nesting of groups and classes, as the recursion
- * of the parser in one of them is bounded.
- */
-static inline nk_error_t enter_parse_depth(ink_parser_t* parser) {
-  if (parser->parse_depth >= parser->limits.max_parse_depth) {
-    return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
-  }
-  if (ink_stack_exhausted(parser)) {
-    return NK_ERR_STACK_LIMIT_EXCEEDED;
-  }
-  parser->parse_depth++;
-  return NK_SUCCESS;
-}
-
-static inline void leave_parse_depth(ink_parser_t* parser) {
-  parser->parse_depth--;
-}
-
 #define NO_INDEX SIZE_MAX
 
 static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size_t* out_index);
@@ -179,20 +160,6 @@ static inline size_t class_exprs_span_length(ink_parser_t* parser, size_t first,
   return last_expr->span_offset + last_expr->span_length - class_expr_at(parser, first)->span_offset;
 }
 
-static inline bool is_char_class_operator(token_type_t type) {
-  return type == TK_CHAR_CLASS_INTERSECTION || type == TK_CHAR_CLASS_DIFFERENCE ||
-         type == TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE;
-}
-
-static inline bool ends_char_class_operand(const token_t* tok) {
-  return tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_END || is_char_class_operator(tok->type);
-}
-
-static inline bool is_char_class_range_end_token(token_type_t type) {
-  return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN ||
-         type == TK_CHAR_NAME;
-}
-
 // A named character sequence is decided after parsing.
 static inline bool is_char_class_range_end(ink_parser_t* parser, token_type_t first_tok_type, size_t item) {
   return is_char_class_range_end_token(first_tok_type) && class_expr_at(parser, item)->type != NK_CLASS_EXPR_STRING;
@@ -201,7 +168,7 @@ static inline bool is_char_class_range_end(ink_parser_t* parser, token_type_t fi
 // Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
 // `\x{...}` are one string.
 static inline bool has_more_codes_of_string(const ink_parser_t* parser, const token_t* tok) {
-  return tok->type == TK_CODE && parser->string_escapes && parser->code_escape_brace_bytes != NULL;
+  return tok->type == TK_CODE && parser->group.string_escapes && parser->code_escape_brace_bytes != NULL;
 }
 
 // The `count` children, the first of which is `first`, are the subtrees from `start`.
@@ -434,7 +401,7 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
       expr->type = NK_CLASS_EXPR_CHAR_TYPE;
       expr->char_type = (nk_char_type_value_t)tok->data.char_type.type;
       ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_type.is_positive);
-      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->group.char_type_is_ascii_only);
       break;
     case TK_CHAR_PROP:
       expr->type = NK_CLASS_EXPR_CHAR_PROP;
@@ -451,7 +418,7 @@ static nk_error_t parse_char_class_item(ink_parser_t* parser, token_t* tok, size
       expr->type = NK_CLASS_EXPR_POSIX_BRACKET;
       expr->posix_bracket = (nk_posix_bracket_value_t)tok->data.posix_bracket.char_class;
       ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.posix_bracket.is_positive);
-      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->posix_bracket_is_ascii_only);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->group.posix_bracket_is_ascii_only);
       break;
     default:
       return NK_ERR_PARSER_BUG;
@@ -499,22 +466,9 @@ parse_char_class_operand(ink_parser_t* parser, token_t* tok, bool is_first_opera
     }
 
     if (tok->type == TK_CHAR_CLASS_RANGE_HYPHEN) {
-      if (begin_tok.type == TK_CHAR_CLASS_LITERAL_HYPHEN && begin_tok.data.literal_hyphen.is_first) {
-        report_warning(
-          parser,
-          NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS,
-          begin_tok.span_bytes,
-          begin_tok.span_bytes_len
-        );
-      }
-
-      err = ink_lex_in_char_class(parser, tok, CC_STATE_WAIT_RANGE_END);
+      err = lex_char_class_range_end(parser, tok, &begin_tok);
       if (err != NK_SUCCESS) {
         return err;
-      }
-
-      if (tok->type == TK_CHAR_CLASS_LITERAL_HYPHEN && tok->data.literal_hyphen.is_last) {
-        report_warning(parser, NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, tok->span_bytes, tok->span_bytes_len);
       }
 
       if (!is_char_class_range_end(parser, begin_tok.type, item)) {
@@ -715,14 +669,14 @@ parse_char_class_body_impl(ink_parser_t* parser, const uint8_t* char_class_open_
 
 static nk_error_t
 parse_char_class_body(ink_parser_t* parser, const uint8_t* char_class_open_span_bytes, size_t* out_index) {
-  nk_error_t err = enter_parse_depth(parser);
+  nk_error_t err = ink_enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
     set_error_span_to_char_at(parser, char_class_open_span_bytes);
     return err;
   }
 
   err = parse_char_class_body_impl(parser, char_class_open_span_bytes, out_index);
-  leave_parse_depth(parser);
+  ink_leave_parse_depth(parser);
   return err;
 }
 
@@ -869,147 +823,21 @@ static nk_error_t parse_group_alt_body(ink_parser_t* parser, token_t* tok);
 static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_index);
 static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* out_index);
 
-typedef struct {
-  bool extended_mode;
-  bool ignore_case;
-  bool dot_allows_newline;
-  bool char_type_is_ascii_only;
-  bool posix_bracket_is_ascii_only;
-  nk_case_fold_t case_fold;
-  bool class_sets;
-  bool string_escapes;
-  bool unicode_consistent;
-  bool strict_escapes;
-  bool grapheme_cluster_boundaries;
-  bool strict_assertion_quantifiers;
-  bool character_names;
-  bool possessive_intervals;
-  bool strict_class_ranges;
-} parser_state_t;
-
-static inline void parser_state_save(ink_parser_t* parser, parser_state_t* out_state) {
-  out_state->extended_mode = parser->extended_mode;
-  out_state->ignore_case = parser->ignore_case;
-  out_state->dot_allows_newline = parser->dot_allows_newline;
-  out_state->class_sets = parser->class_sets;
-  out_state->string_escapes = parser->string_escapes;
-  out_state->unicode_consistent = parser->unicode_consistent;
-  out_state->strict_escapes = parser->strict_escapes;
-  out_state->grapheme_cluster_boundaries = parser->grapheme_cluster_boundaries;
-  out_state->strict_assertion_quantifiers = parser->strict_assertion_quantifiers;
-  out_state->character_names = parser->character_names;
-  out_state->possessive_intervals = parser->possessive_intervals;
-  out_state->strict_class_ranges = parser->strict_class_ranges;
-  out_state->char_type_is_ascii_only = parser->char_type_is_ascii_only;
-  out_state->posix_bracket_is_ascii_only = parser->posix_bracket_is_ascii_only;
-  out_state->case_fold = parser->case_fold;
-}
-
-static inline void parser_state_apply_flags(ink_parser_t* parser, const token_t* tok) {
-  parser->extended_mode = tok->data.flags.extended_mode;
-  parser->ignore_case = tok->data.flags.ignore_case;
-  parser->dot_allows_newline = tok->data.flags.dot_allows_newline;
-  parser->char_type_is_ascii_only = tok->data.flags.char_type_is_ascii_only;
-  parser->posix_bracket_is_ascii_only = tok->data.flags.posix_bracket_is_ascii_only;
-}
-
-static inline void parser_state_restore(ink_parser_t* parser, const parser_state_t* state) {
-  parser->extended_mode = state->extended_mode;
-  parser->ignore_case = state->ignore_case;
-  parser->dot_allows_newline = state->dot_allows_newline;
-  parser->class_sets = state->class_sets;
-  parser->string_escapes = state->string_escapes;
-  parser->unicode_consistent = state->unicode_consistent;
-  parser->strict_escapes = state->strict_escapes;
-  parser->grapheme_cluster_boundaries = state->grapheme_cluster_boundaries;
-  parser->strict_assertion_quantifiers = state->strict_assertion_quantifiers;
-  parser->character_names = state->character_names;
-  parser->possessive_intervals = state->possessive_intervals;
-  parser->strict_class_ranges = state->strict_class_ranges;
-  parser->char_type_is_ascii_only = state->char_type_is_ascii_only;
-  parser->posix_bracket_is_ascii_only = state->posix_bracket_is_ascii_only;
-  parser->case_fold = state->case_fold;
-}
-
-// The caller restores the state at the end of the group. The switches of the
-// execution settings are only at the head of the pattern.
-static nk_error_t parse_switches(ink_parser_t* parser, token_t* tok, bool at_pattern_head) {
-  while (tok->type == TK_SWITCH) {
-    bool is_on = tok->data.switch_.is_on;
-    switch (tok->data.switch_.kind) {
-      case SWITCH_SETTING:
-      case SWITCH_UNKNOWN_SETTING:
-      {
-        nk_error_t err = read_setting_switch(parser, tok, at_pattern_head);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        break;
-      }
-      case SWITCH_CLASS_SETS:
-        parser->class_sets = is_on;
-        break;
-      case SWITCH_STRING_ESCAPES:
-        parser->string_escapes = is_on;
-        break;
-      case SWITCH_UNICODE_CONSISTENT:
-        parser->unicode_consistent = is_on;
-        break;
-      case SWITCH_STRICT_ESCAPES:
-        parser->strict_escapes = is_on;
-        break;
-      case SWITCH_GRAPHEME_CLUSTER_BOUNDARIES:
-        parser->grapheme_cluster_boundaries = is_on;
-        break;
-      case SWITCH_STRICT_ASSERTION_QUANTIFIERS:
-        parser->strict_assertion_quantifiers = is_on;
-        break;
-      case SWITCH_CHARACTER_NAMES:
-        parser->character_names = is_on;
-        break;
-      case SWITCH_POSSESSIVE_INTERVALS:
-        parser->possessive_intervals = is_on;
-        break;
-      case SWITCH_STRICT_CLASS_RANGES:
-        parser->strict_class_ranges = is_on;
-        break;
-      case SWITCH_CASE_FOLD:
-        parser->case_fold.kind = tok->data.switch_.case_fold_kind;
-        break;
-      case SWITCH_CASE_FOLD_LOCALE:
-        parser->case_fold.locale = tok->data.switch_.case_fold_locale;
-        break;
-      case SWITCH_UNDEFINED:
-        break;
-    }
-
-    nk_error_t err = ink_lex(parser, tok);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-  return NK_SUCCESS;
-}
-
 // The child is the last node.
 static nk_error_t parse_group_alt_body_impl(ink_parser_t* parser, token_t* tok) {
   const uint8_t* open_bytes = tok->span_bytes;
   size_t open_bytes_len = tok->span_bytes_len;
 
   // The switches at the head of the group last until its end.
-  parser_state_t saved_state;
-  parser_state_save(parser, &saved_state);
+  ink_group_options_t saved_state = parser->group;
 
-  nk_error_t err = ink_lex(parser, tok);
-  if (err == NK_SUCCESS) {
-    err = parse_switches(parser, tok, false);
-  }
+  nk_error_t err = lex_group_body_start(parser, tok);
 
   size_t child = NO_INDEX;
   if (err == NK_SUCCESS) {
     err = parse_alt(parser, tok, &child);
   }
-  parser_state_restore(parser, &saved_state);
+  parser->group = saved_state;
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1101,8 +929,8 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         return err;
       }
       ink_flat_node_t* char_class = node_at(parser, index);
-      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->class_sets);
-      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
+      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->group.class_sets);
+      ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->group.string_escapes);
       set_char_settings(char_class, current_char_settings(parser));
       char_class->expr = class_expr_start(parser, expr);
       ink_flat_node_set(char_class, INK_FLAT_NODE_FLAG_HAS_EMPTY_STRING, parser->class_exprs[expr].has_empty_string);
@@ -1116,7 +944,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       if (err != NK_SUCCESS) {
         return err;
       }
-      ink_flat_node_set(node_at(parser, index), INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE, parser->dot_allows_newline);
+      ink_flat_node_set(node_at(parser, index), INK_FLAT_NODE_FLAG_ALLOWS_NEWLINE, parser->group.dot_allows_newline);
       *out_index = index;
       break;
     }
@@ -1136,7 +964,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
         assertion,
         INK_FLAT_NODE_FLAG_IS_ASCII_ONLY,
         (type == NK_ASSERTION_TYPE_WORD_BOUNDARY || type == NK_ASSERTION_TYPE_NON_WORD_BOUNDARY) &&
-          parser->posix_bracket_is_ascii_only
+          parser->group.posix_bracket_is_ascii_only
       );
       *out_index = index;
       break;
@@ -1157,9 +985,9 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       ink_flat_class_expr_t* expr = class_expr_at(parser, item);
       expr->char_type = (nk_char_type_value_t)tok->data.char_type.type;
       ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_POSITIVE, tok->data.char_type.is_positive);
-      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
+      ink_flat_class_expr_set(expr, INK_FLAT_CLASS_EXPR_FLAG_IS_ASCII_ONLY, parser->group.char_type_is_ascii_only);
       ink_flat_node_t* char_type = node_at(parser, index);
-      ink_flat_node_set(char_type, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY, parser->char_type_is_ascii_only);
+      ink_flat_node_set(char_type, INK_FLAT_NODE_FLAG_IS_ASCII_ONLY, parser->group.char_type_is_ascii_only);
       set_char_settings(char_type, current_char_settings(parser));
       *out_index = index;
       break;
@@ -1186,8 +1014,8 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       );
       ink_flat_node_t* char_prop = node_at(parser, index);
       set_char_settings(char_prop, current_char_settings(parser));
-      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->class_sets);
-      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
+      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_CLASS_SETS, parser->group.class_sets);
+      ink_flat_node_set(char_prop, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->group.string_escapes);
       *out_index = index;
       break;
     }
@@ -1211,7 +1039,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       );
       ink_flat_node_t* char_name = node_at(parser, index);
       set_char_settings(char_name, current_char_settings(parser));
-      ink_flat_node_set(char_name, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->string_escapes);
+      ink_flat_node_set(char_name, INK_FLAT_NODE_FLAG_STRING_ESCAPES, parser->group.string_escapes);
       *out_index = index;
       break;
     }
@@ -1369,16 +1197,15 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     case TK_FLAG_GROUP_OPEN:
     {
       bool has_flags = tok->data.flags.has_flags;
-      parser_state_t saved_state;
-      parser_state_save(parser, &saved_state);
-      parser_state_apply_flags(parser, tok);
+      ink_group_options_t saved_state = parser->group;
+      apply_group_flags(parser, tok);
 
       nk_error_t err = parse_group_alt_body(parser, tok);
       size_t index = NO_INDEX;
       if (err == NK_SUCCESS) {
         err = push_node_to_token(parser, NK_NODE_TYPE_GROUP, atom_span_bytes, tok, start, &index);
       }
-      parser_state_restore(parser, &saved_state);
+      parser->group = saved_state;
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1389,26 +1216,25 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
     case TK_INLINE_FLAGS:
     {
       // The rest of the enclosing group is nested in the option.
-      nk_error_t err = enter_parse_depth(parser);
+      nk_error_t err = ink_enter_parse_depth(parser);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
         return err;
       }
 
-      parser_state_t saved_state;
-      parser_state_save(parser, &saved_state);
-      parser_state_apply_flags(parser, tok);
+      ink_group_options_t saved_state = parser->group;
+      apply_group_flags(parser, tok);
 
       err = ink_lex(parser, tok);
       if (err != NK_SUCCESS) {
-        parser_state_restore(parser, &saved_state);
-        leave_parse_depth(parser);
+        parser->group = saved_state;
+        ink_leave_parse_depth(parser);
         return err;
       }
 
       size_t child = NO_INDEX;
       err = parse_alt(parser, tok, &child);
-      leave_parse_depth(parser);
+      ink_leave_parse_depth(parser);
       if (err == NK_SUCCESS) {
         err = push_node(
           parser,
@@ -1419,7 +1245,7 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
           out_index
         );
       }
-      parser_state_restore(parser, &saved_state);
+      parser->group = saved_state;
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1437,19 +1263,15 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
       const uint8_t* open_bytes = tok->span_bytes;
       size_t open_bytes_len = tok->span_bytes_len;
 
-      nk_error_t err = enter_parse_depth(parser);
+      nk_error_t err = ink_enter_parse_depth(parser);
       if (err != NK_SUCCESS) {
         set_error_span(parser, open_bytes, open_bytes_len);
         return err;
       }
 
-      parser_state_t saved_state;
-      parser_state_save(parser, &saved_state);
+      ink_group_options_t saved_state = parser->group;
 
-      err = ink_lex(parser, tok);
-      if (err == NK_SUCCESS) {
-        err = parse_switches(parser, tok, false);
-      }
+      err = lex_group_body_start(parser, tok);
 
       size_t branch = NO_INDEX;
       if (err == NK_SUCCESS) {
@@ -1462,8 +1284,8 @@ static nk_error_t parse_atom(ink_parser_t* parser, token_t* tok, size_t* out_ind
           err = parse_concat(parser, tok, &branch);
         }
       }
-      parser_state_restore(parser, &saved_state);
-      leave_parse_depth(parser);
+      parser->group = saved_state;
+      ink_leave_parse_depth(parser);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1522,7 +1344,7 @@ static nk_error_t parse_quantifier(ink_parser_t* parser, token_t* tok, size_t* o
       target--;
     }
     const ink_flat_node_t* inner = node_at(parser, target);
-    if (parser->strict_assertion_quantifiers && inner->type == NK_NODE_TYPE_ASSERTION) {
+    if (parser->group.strict_assertion_quantifiers && inner->type == NK_NODE_TYPE_ASSERTION) {
       set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
       return NK_ERR_QUANTIFIED_ASSERTION;
     }
@@ -1661,14 +1483,14 @@ static nk_error_t parse_alt(ink_parser_t* parser, token_t* tok, size_t* out_inde
 }
 
 static nk_error_t parse_group_alt_body(ink_parser_t* parser, token_t* tok) {
-  nk_error_t err = enter_parse_depth(parser);
+  nk_error_t err = ink_enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
     set_error_span(parser, tok->span_bytes, tok->span_bytes_len);
     return err;
   }
 
   err = parse_group_alt_body_impl(parser, tok);
-  leave_parse_depth(parser);
+  ink_leave_parse_depth(parser);
   return err;
 }
 
@@ -1682,7 +1504,9 @@ nk_error_t ink_parser_parse(ink_parser_t* parser) {
   }
 
   size_t root = NO_INDEX;
-  err = parse_switches(parser, &tok, true);
+  if (tok.type == TK_SWITCH) {
+    err = ink_parse_switches(parser, &tok, true);
+  }
   if (err == NK_SUCCESS) {
     err = parse_alt(parser, &tok, &root);
   }

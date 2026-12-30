@@ -16,7 +16,7 @@ module Naraku
     class MemoLocations
       # @rbs!
       #   # @kikyo fields: kind index radix
-      #   type dep = [u32, usize, u64]
+      #   type dep = [Runtime::memo_dep_kind_t, usize, u64]
       #
       #   # `captures` is whether its record has the groups set.
       #   # @kikyo fields: deps look captures
@@ -30,32 +30,13 @@ module Naraku
       #   # @kikyo bits: 64
       #   type group_word = Integer
 
-      COUNT = 0 #: u32
-      EMPTY = 1 #: u32
-      EMPTY_SKIP = 2 #: u32
-      ATOMIC = 3 #: u32
-      GROUP = 4 #: u32
-      REMAINING = 5 #: u32
-      GROUP_EMPTY = 6 #: u32
-      GROUP_SET = 7 #: u32
-      GROUP_ENTERED = 8 #: u32
-      NEAREST_END = 9 #: u32
-
       # A location with more keys for each position is not memoized.
       MAX_KEYS_OF_LOCATION = 0x10_0000 #: u64
-
-      # Counting one more for each group entered and for the nearest end.
-      MAX_GROUPS_OF_LOCATION = 16 #: usize
 
       # Each dependency on a bit of a group doubles the keys.
       MAX_GROUP_BITS_OF_LOCATION = 20 #: usize
 
       WORD_BITS = 64 #: usize
-
-      # One more than the most of a location, which tells that there are too
-      # many.
-      MAX_VALUE_GROUPS = MAX_GROUPS_OF_LOCATION + 1 #: usize
-      MAX_BIT_GROUPS = MAX_GROUP_BITS_OF_LOCATION + 1 + MAX_GROUPS_OF_LOCATION #: usize
 
       # @rbs @ir: IR
       # @rbs @atomic_regions: Array[usize]
@@ -77,12 +58,12 @@ module Naraku
         empty = 0 #: u64
         values = look.nil? ? 1 : 2 #: u64
         deps.each do |kind, _, _|
-          empty += 1 if kind == EMPTY
-          values += 1 if kind == ATOMIC
+          empty += 1 if kind == Runtime::MEMO_DEP_EMPTY
+          values += 1 if kind == Runtime::MEMO_DEP_ATOMIC
         end
         words = values.bit_length
         deps.each do |kind, k, radix|
-          next unless kind == REMAINING
+          next unless kind == Runtime::MEMO_DEP_REMAINING
 
           min, max, = repeats[k]
           words = max.nil? ? radix - 1 : radix - 1 + (max - min).bit_length
@@ -93,7 +74,7 @@ module Naraku
           break if keys > MAX_KEYS_OF_LOCATION
 
           case kind
-          when COUNT, GROUP_EMPTY, GROUP_SET then keys *= radix
+          when Runtime::MEMO_DEP_COUNT, Runtime::MEMO_DEP_GROUP_EMPTY, Runtime::MEMO_DEP_GROUP_SET then keys *= radix
           end
         end
         keys
@@ -215,15 +196,19 @@ module Naraku
       #: () -> Hash[usize, location]
       def locations
         result = {} #: Hash[usize, location]
-        return result if reads_levels?
+        return result if @places.empty? || reads_levels?
 
-        reads = groups_read
-        tested = groups_tested
-        forward = groups_set_forward
+        # Keep one extra group to detect when a location exceeds the limit.
+        max_values = Runtime::MEMO_MAX_GROUPS + 1 #: usize
+        max_bits = MAX_GROUP_BITS_OF_LOCATION + max_values
+        reads = groups_read(max_values)
+        tested = groups_tested(max_bits)
+        forward = no_groups
+        called = no_groups
+        classify_captures(forward, called)
         compared = sets_compared
-        compared_values = groups_compared(compared, forward, false, MAX_VALUE_GROUPS)
-        compared_bits = groups_compared(compared, forward, true, MAX_BIT_GROUPS)
-        called = groups_set_in_subroutines
+        compared_values = groups_compared(compared, forward, false, max_values)
+        compared_bits = groups_compared(compared, forward, true, max_bits)
         @places.each_key do |i|
           next if in_shortest_match?(i)
 
@@ -234,28 +219,28 @@ module Naraku
 
           deps, look, = location
           groups = [] #: Array[u32]
-          merge_least(groups, reads[i], compared_values[i], MAX_VALUE_GROUPS)
+          merge_least(groups, reads[i], compared_values[i], max_values)
           nearest = @range_heads[i]
           num_values = nearest.nil? ? groups.size : groups.size + 1
-          next if num_values > MAX_GROUPS_OF_LOCATION
+          next if num_values > Runtime::MEMO_MAX_GROUPS
 
           entered = [] #: Array[usize]
           groups.each { entered << it if group?(called, it) && open?(i, it) }
-          next if num_values + entered.size > MAX_GROUPS_OF_LOCATION
+          next if num_values + entered.size > Runtime::MEMO_MAX_GROUPS
 
           bits = MAX_GROUP_BITS_OF_LOCATION
           emptied = least_but(compared_bits[i], groups, bits + 1)
           set = least_but(tested[i], groups, bits + 1)
           next if emptied.size + set.size > bits
 
-          emptied.each { deps << [GROUP_EMPTY, it, 2] }
-          set.each { deps << [GROUP_SET, it, 2] }
-          count_left(deps, head) if look.nil? && num_values.zero? && deps.none? { |kind, _, _| kind == ATOMIC }
+          emptied.each { deps << [Runtime::MEMO_DEP_GROUP_EMPTY, it, 2] }
+          set.each { deps << [Runtime::MEMO_DEP_GROUP_SET, it, 2] }
+          count_left(deps, head) if look.nil? && num_values.zero? && deps.none? { |kind, _, _| kind == Runtime::MEMO_DEP_ATOMIC }
           next unless MemoLocations.keys(deps, look, @ir.repeats) <= MAX_KEYS_OF_LOCATION
 
-          groups.each { deps << [GROUP, it, 0] }
-          entered.each { deps << [GROUP_ENTERED, it, 0] }
-          deps << [NEAREST_END, nearest, 0] unless nearest.nil?
+          groups.each { deps << [Runtime::MEMO_DEP_GROUP, it, 0] }
+          entered.each { deps << [Runtime::MEMO_DEP_GROUP_ENTERED, it, 0] }
+          deps << [Runtime::MEMO_DEP_NEAREST_END, nearest, 0] unless nearest.nil?
           result[i] = location
         end
         reads.clear
@@ -331,30 +316,30 @@ module Naraku
         false
       end
 
-      #: () -> Array[Array[u32]]
-      def groups_read
+      #: (usize max_values) -> Array[Array[u32]]
+      def groups_read(max_values)
         own = @ir.blocks.map do |block|
           groups = [] #: Array[u32]
           block.ops.each do |op|
             case op
             when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack
-              @ir.group_lists[op.groups].each { insert_least(groups, it, MAX_VALUE_GROUPS) }
+              @ir.group_lists[op.groups].each { insert_least(groups, it, max_values) }
             end
           end
           groups
         end
-        reach(own, MAX_VALUE_GROUPS)
+        reach(own, max_values)
       end
 
-      #: () -> Array[Array[u32]]
-      def groups_tested
+      #: (usize max_bits) -> Array[Array[u32]]
+      def groups_tested(max_bits)
         own = @ir.blocks.map do |block|
           groups = [] #: Array[u32]
           term = block.term
           groups << term.group if term.is_a?(IR::IfSet)
           groups
         end
-        reach(own, MAX_BIT_GROUPS)
+        reach(own, max_bits)
       end
 
       #: () -> Array[Array[group_word]]
@@ -424,33 +409,26 @@ module Naraku
         groups
       end
 
-      #: () -> Array[group_word]
-      def groups_set_forward
-        groups = no_groups
-        (@ir.num_captures + 1).times { add_group(groups, it) }
+      # A lookaround rules out a forward capture but may itself be in a subroutine.
+      #
+      #: (Array[group_word] forward, Array[group_word] called) -> void
+      def classify_captures(forward, called)
+        (@ir.num_captures + 1).times { add_group(forward, it) }
         @ir.regions.each do |region|
           kind = region.kind
           next unless kind.is_a?(IR::CaptureRegion)
 
           outer = region.parent
-          outer = @ir.regions[outer].parent while outer && !look_or_subroutine?(@ir.regions[outer].kind)
-          delete_group(groups, kind.group) if outer
+          while outer
+            parent = @ir.regions[outer]
+            delete_group(forward, kind.group) if look_or_subroutine?(parent.kind)
+            if parent.kind.is_a?(IR::SubroutineRegion)
+              add_group(called, kind.group)
+              break
+            end
+            outer = parent.parent
+          end
         end
-        groups
-      end
-
-      #: () -> Array[group_word]
-      def groups_set_in_subroutines
-        groups = no_groups
-        @ir.regions.each do |region|
-          kind = region.kind
-          next unless kind.is_a?(IR::CaptureRegion)
-
-          outer = region.parent
-          outer = @ir.regions[outer].parent while outer && !@ir.regions[outer].kind.is_a?(IR::SubroutineRegion)
-          add_group(groups, kind.group) if outer
-        end
-        groups
       end
 
       #: (IR::region_kind kind) -> bool
@@ -502,6 +480,8 @@ module Naraku
       #
       #: (Array[Array[u32]] own, usize most) -> Array[Array[u32]]
       def reach(own, most)
+        return own if own.all? { it.empty? } # rubocop:disable Style/SymbolProc
+
         merged = [] #: Array[u32]
         pending = Array.new(@ir.blocks.size) { it } #: Array[usize]
         queued = Array.new(@ir.blocks.size, true)
@@ -540,7 +520,7 @@ module Naraku
         atomics = [] #: Array[usize]
         if head
           add_count_dep(deps, head, true)
-          deps << [EMPTY_SKIP, head, 1] if @ir.repeats[head][2] && @ir.repeat_sets_groups[head]
+          deps << [Runtime::MEMO_DEP_EMPTY_SKIP, head, 1] if @ir.repeats[head][2] && @ir.repeat_sets_groups[head]
         end
         while region
           kind = @ir.regions[region].kind
@@ -554,7 +534,7 @@ module Naraku
           when IR::RepeatRegion
             k = kind.repeat
             add_count_dep(deps, k, false)
-            deps << [@ir.repeat_sets_groups[k] ? EMPTY_SKIP : EMPTY, k, 1] if @ir.repeats[k][2]
+            deps << [@ir.repeat_sets_groups[k] ? Runtime::MEMO_DEP_EMPTY_SKIP : Runtime::MEMO_DEP_EMPTY, k, 1] if @ir.repeats[k][2]
           end
           region = @ir.regions[region].parent
         end
@@ -564,7 +544,7 @@ module Naraku
 
       #: (Array[dep] deps, Array[usize] atomics) -> void
       def add_atomic_deps(deps, atomics)
-        atomics.size.times { deps << [ATOMIC, atomics[atomics.size - 1 - it], 0] }
+        atomics.size.times { deps << [Runtime::MEMO_DEP_ATOMIC, atomics[atomics.size - 1 - it], 0] }
       end
 
       # Makes the dependency on the number of the iterations that saves the
@@ -576,7 +556,7 @@ module Naraku
         best = nil #: count_left?
         deps.each_with_index do |dep, i|
           kind, k, radix = dep
-          next unless kind == COUNT
+          next unless kind == Runtime::MEMO_DEP_COUNT
 
           min, max, = @ir.repeats[k]
           next unless !max.nil? && max > min
@@ -590,7 +570,7 @@ module Naraku
         return if best.nil?
 
         index, kept, = best
-        deps[index] = [REMAINING, deps[index][1], kept + 1]
+        deps[index] = [Runtime::MEMO_DEP_REMAINING, deps[index][1], kept + 1]
       end
 
       # In an iteration, or at the head before one, the number is below the
@@ -601,9 +581,9 @@ module Naraku
       def add_count_dep(deps, k, head)
         min, max, = @ir.repeats[k]
         if max
-          deps << [COUNT, k, [max, 1].max]
+          deps << [Runtime::MEMO_DEP_COUNT, k, [max, 1].max]
         elsif !min.zero? && !head
-          deps << [COUNT, k, min + 1]
+          deps << [Runtime::MEMO_DEP_COUNT, k, min + 1]
         end
       end
 

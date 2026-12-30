@@ -229,6 +229,41 @@ unfold_prefix_add(nk_unfold_prefix_t* out_prefixes, size_t cap, size_t n, size_t
   return n + 1;
 }
 
+static inline size_t unfold_prefixes_at(
+  nk_case_fold_t case_fold,
+  uint32_t type_flags,
+  uint32_t unfold_index,
+  size_t folded_len,
+  nk_unfold_prefix_t* out_prefixes,
+  size_t cap,
+  size_t prefixes_len
+) {
+  if (unfold_index == UNICODE_UNFOLD_NOT_FOUND) {
+    return prefixes_len;
+  }
+
+  size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
+  for (size_t i = 0; i < len; i++) {
+    uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
+    const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
+    if (
+      case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
+      (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
+    ) {
+      continue;
+    }
+
+    if ((type_flags & fold_item->to_type_flags) != 0) {
+      prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, folded_len, fold_item->from_code);
+    }
+
+    if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
+      prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, folded_len, fold_item->from_code);
+    }
+  }
+  return prefixes_len;
+}
+
 static size_t unicode_unfold_all(
   nk_case_fold_t case_fold,
   const uint32_t* folded_codes,
@@ -257,27 +292,7 @@ static size_t unicode_unfold_all(
   }
 
   uint32_t unfold_index = min_len <= 1 ? unicode_unfold1_lookup(folded_codes[0]) : UNICODE_UNFOLD_NOT_FOUND;
-  if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
-    size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
-    for (size_t i = 0; i < len; i++) {
-      uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
-      const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if (
-        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
-        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
-      ) {
-        continue;
-      }
-
-      if ((type_flags & fold_item->to_type_flags) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 1, fold_item->from_code);
-      }
-
-      if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 1, fold_item->from_code);
-      }
-    }
-  }
+  prefixes_len = unfold_prefixes_at(case_fold, type_flags, unfold_index, 1, out_prefixes, cap, prefixes_len);
 
   if ((type_flags & FOLD_FULL) == 0 || folded_codes_len < 2) {
     return prefixes_len;
@@ -288,27 +303,7 @@ static size_t unicode_unfold_all(
   unfold_index = min_len <= 2 && (head_classes & INK_CASE_INFO_UNFOLD2_HEAD) != 0
                    ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1])
                    : UNICODE_UNFOLD_NOT_FOUND;
-  if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
-    size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
-    for (size_t i = 0; i < len; i++) {
-      uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
-      const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if (
-        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
-        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
-      ) {
-        continue;
-      }
-
-      if ((type_flags & fold_item->to_type_flags) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 2, fold_item->from_code);
-      }
-
-      if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 2, fold_item->from_code);
-      }
-    }
-  }
+  prefixes_len = unfold_prefixes_at(case_fold, type_flags, unfold_index, 2, out_prefixes, cap, prefixes_len);
 
   if (folded_codes_len < 3) {
     return prefixes_len;
@@ -317,29 +312,7 @@ static size_t unicode_unfold_all(
   unfold_index = (head_classes & INK_CASE_INFO_UNFOLD3_HEAD) != 0
                    ? unicode_unfold3_lookup(folded_codes[0], folded_codes[1], folded_codes[2])
                    : UNICODE_UNFOLD_NOT_FOUND;
-  if (unfold_index != UNICODE_UNFOLD_NOT_FOUND) {
-    size_t len = UNICODE_UNFOLD_INDEX_COUNT(UNICODE_UNFOLD_INDICES[unfold_index]);
-    for (size_t i = 0; i < len; i++) {
-      uint32_t fold_index = UNICODE_UNFOLD_INDEX(UNICODE_UNFOLD_INDICES[unfold_index + i]);
-      const struct unicode_fold_item* fold_item = &UNICODE_FOLD_ITEMS[fold_index];
-      if (
-        case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC &&
-        (fold_item->from_code == 0x0049 || fold_item->from_code == 0x0130)
-      ) {
-        continue;
-      }
-
-      if ((type_flags & fold_item->to_type_flags) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 3, fold_item->from_code);
-      }
-
-      if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        prefixes_len = unfold_prefix_add(out_prefixes, cap, prefixes_len, 3, fold_item->from_code);
-      }
-    }
-  }
-
-  return prefixes_len;
+  return unfold_prefixes_at(case_fold, type_flags, unfold_index, 3, out_prefixes, cap, prefixes_len);
 }
 
 nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visit_t callback, void* user_data) {

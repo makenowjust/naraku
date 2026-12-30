@@ -18,6 +18,18 @@ class KikyoTest < Minitest::Test
     assert_includes c, "int64_t ink_sample_next_code(uint32_t x) {\n  return (int64_t)x + 1;\n}"
   end
 
+  def test_constant_folding_checks_the_divisor
+    %w[/ %].product(['0', '-1', '(2 - 2)']).each do |op, divisor|
+      error = assert_raises(Kikyo::Error) do
+        translate(<<~RUBY)
+          #: () -> i64
+          def result = 1 #{op} #{divisor}
+        RUBY
+      end
+      assert_includes error.message, "#{op} requires a positive divisor"
+    end
+  end
+
   def test_narrowing_with_a_cast
     _, c = translate(<<~RUBY)
       #: (u32 x) -> u32
@@ -680,36 +692,6 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'ink_u8_array_t* buf = ink_u8_array_view(compiler, arena, node->buf, node->buf_len);'
   end
 
-  def test_enums_of_the_enums_of_the_c_api
-    declarations = <<~RUBY
-      # @rbs!
-      #   # @kikyo c_enum: ink_opcode_t
-      #   type op = :match | :jump | :push
-    RUBY
-    header, c = translate(<<~RUBY, declarations:)
-      #: (bool back) -> op
-      def op(back) = back ? :jump : :push
-
-      #: (op x) -> bool
-      def jump?(x) = x == :jump
-    RUBY
-    refute_includes header, 'typedef enum'
-    assert_includes header, "ink_opcode_t ink_sample_op(bool back);\n"
-    assert_includes c, 'return back ? INK_OP_JUMP : INK_OP_PUSH;'
-    assert_includes c, 'return x == INK_OP_JUMP;'
-    error = assert_raises(Kikyo::Error) do
-      translate("#: () -> op\ndef op = :jump\n", declarations: declarations.sub(':push', ':pop'))
-    end
-    assert_includes error.message, ':pop of Naraku::Compiler::Sample::op has no enumerator INK_OP_POP of ink_opcode_t'
-
-    fixture = "\n# @kikyo c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx\nmodule Fixture\nend\n"
-    _, c = translate(<<~RUBY, declarations: declarations + fixture)
-      #: (op x) -> usize
-      def units(x) = Fixture.units(Fixture.inverse(x)) + Fixture.units(:jump)
-    RUBY
-    assert_includes c, 'return fx_units(fx_inverse(x)) + fx_units(INK_OP_JUMP);'
-  end
-
   def test_optional_enums
     body = <<~RUBY
       #: (usize n) -> op?
@@ -732,19 +714,6 @@ class KikyoTest < Minitest::Test
     assert_includes header, "ink_sample_op_t ink_sample_op_of(size_t n);\n"
     assert_includes c, 'return (ink_sample_op_t)3;'
     assert_includes c, 'if (op == (ink_sample_op_t)3) {'
-
-    header, c = translate(body, declarations: "# @rbs!\n#   # @kikyo c_enum: ink_opcode_t\n#   type op = :match | :jump\n")
-    none = Integer(c[/return \(ink_opcode_t\)(\d+);/, 1])
-    assert_operator none, :>, 0
-    assert_includes header, "ink_opcode_t ink_sample_op_of(size_t n);\n"
-    assert_includes c, "if (op == (ink_opcode_t)#{none}) {"
-
-    fixture = "\n# @kikyo c_header: ../kikyo/test/fixtures/opcodes.h, c_prefix: fx\nmodule Fixture\nend\n"
-    error = assert_raises(Kikyo::Error) do
-      translate("#: () -> wide\ndef wide = :first\n",
-                declarations: "# @rbs!\n#   # @kikyo c_enum: fx_wide_t\n#   type wide = :first | :last\n#{fixture}")
-    end
-    assert_includes error.message, 'fx_wide_t has no value for nil above its enumerators within int'
   end
 
   def test_integer_types_of_the_enums_of_the_c_api

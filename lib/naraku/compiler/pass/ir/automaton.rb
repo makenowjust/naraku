@@ -19,22 +19,14 @@ module Naraku
       #   # @kikyo fields: op arg next alt
       #   type state = [op, usize, usize, usize]
       #
-      #   # @kikyo fields: folded_len code
-      #   type fold_way = [usize, u32]
-      #
       #   # @kikyo fields: states root
       #   type rooted = [Array[state], usize]
       #
       #   # @kikyo fields: states start unanchored_start reverse_states reverse_start reverse_unanchored_start alphabet
       #   type nfa = [Array[Runtime::nfa_state_t], u32, u32, Array[Runtime::nfa_state_t], u32, u32, Alphabet::classes?]
       #
-      #   # `reverse` finds where the matches of X that end at the nearest end
-      #   # begin.
-      #   # @kikyo fields: flags unanchored reverse
-      #   type absence = [Runtime::absence_flag_t, u32, u32]
-      #
       #   # @kikyo fields: absences forward_states backward_states alphabet
-      #   type absences = [Array[absence], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
+      #   type absences = [Array[Runtime::absence_t], Array[Runtime::nfa_state_t], Array[Runtime::nfa_state_t], Alphabet::classes?]
       #
       #   # @kikyo fields: unanchored reversed
       #   type absence_automata = [rooted, rooted]
@@ -64,8 +56,6 @@ module Naraku
       #
       #   # @kikyo fields: starts preds
       #   type predecessors = [Array[usize], Array[usize]]
-
-      NEWLINE = 0x0A #: u32
 
       # Whatever the limit, the indices of the states and of the two states of
       # the unanchored start after them are of `u32`.
@@ -102,9 +92,6 @@ module Naraku
       # @rbs @visits: Array[usize]
       # @rbs @decoded: Array[Array[u32]?]
       # @rbs @visit: usize
-      # @rbs @any_set: usize?
-      # @rbs @any_but_newline_set: usize?
-      # @rbs @zero_set: usize?
 
       #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, usize max_states) -> void
       def initialize(ir, enc, encoding_cache, max_states)
@@ -120,9 +107,6 @@ module Naraku
         @visit = 0
         @skipped_states = 0
         @decoded = Array.new(ir.strs.size, nil)
-        @any_set = nil
-        @any_but_newline_set = nil
-        @zero_set = nil
       end
 
       # The reverse NFA has no states if the pattern has `\G` or it would be too
@@ -130,9 +114,7 @@ module Naraku
       #
       #: () -> nfa?
       def to_a
-        check_constructions(0)
         states, start = forward(0)
-        states, start = unfold_loops(states, start)
         incoming = predecessors(states)
         marks = unbounded_before_match(states, incoming)
         reverse_states, reverse_start = reverse_of(states, start, incoming)
@@ -159,28 +141,29 @@ module Naraku
       def absences
         forward_states = [] #: Array[state]
         backward_states = [] #: Array[state]
-        absences = [] #: Array[absence]
+        absences = [] #: Array[Runtime::absence_t]
         successors = @ir.blocks.map { @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
           flags = (backward ? Runtime::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Runtime::ABSENCE_REUSABLE : 0) #: Runtime::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
-            absences << [flags, 0, 0]
+            absences << { flags:, unanchored_start: 0, start: 0 }
             next
           end
 
           unanchored, reversed = automata
           unanchored_start = append(backward ? backward_states : forward_states, unanchored)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | Runtime::ABSENCE_DFA, unanchored_start, reverse_start]
+          absences << { flags: flags | Runtime::ABSENCE_DFA, unanchored_start:, start: reverse_start }
         end
         forward = nfa_states(forward_states, [])
         backward = nfa_states(backward_states, [])
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, forward + backward, @enc, @encoding_cache) unless forward.empty?
         unless alphabet
-          absences.each_with_index do |(flags, _, _), i|
-            absences[i] = [flags & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE), 0, 0]
+          absences.each_with_index do |absence, i|
+            flags = absence[:flags] & (Runtime::ABSENCE_BACKWARD | Runtime::ABSENCE_REUSABLE)
+            absences[i] = { flags:, unanchored_start: 0, start: 0 }
           end
           forward = []
           backward = []
@@ -223,13 +206,7 @@ module Naraku
 
       #: (IR::op op) -> bool
       def reads_groups_or_start?(op)
-        case op
-        when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
-             IR::BackRefLevelFold, IR::BackRefLevelFoldBack
-          true
-        when IR::Assert then op.assertion == :end_previous_match
-        else false
-        end
+        (op.is_a?(IR::Assert) && op.assertion == :end_previous_match) || !IR.back_ref_groups(op).nil?
       end
 
       #: (usize entry, usize index, bool backward, usize room) -> absence_automata?
@@ -247,16 +224,11 @@ module Naraku
 
       #: (usize entry, usize room) -> absence_automata?
       def contents_automata(entry, room)
-        check_constructions(entry)
         states, start = forward(entry)
-        states, start = unfold_loops(states, start)
         raise Unsupported, 'the end of the previous match' if states.any? { it[0] == :end_previous_match }
 
         reversed = reverse(states, start, predecessors(states))
-        any = any_set
-        unanchored = states.size
-        states << [:split, 0, start, unanchored + 1]
-        states << [:set, any, unanchored, 0]
+        unanchored = add_unanchored_start(states, start)
         raise TooLarge if states.size + reversed[0].size > room
 
         [[states, unanchored], reversed]
@@ -336,7 +308,7 @@ module Naraku
       def add_unanchored_start(states, start)
         unanchored_start = states.size
         states << [:split, 0, start, unanchored_start + 1]
-        states << [:set, any_set, unanchored_start, 0]
+        states << [:set, @ir.char_sets.any, unanchored_start, 0]
         unanchored_start
       end
 
@@ -440,6 +412,7 @@ module Naraku
       #
       #: (usize entry) -> rooted
       def forward(entry)
+        check_constructions(entry)
         @states = []
         @skipped_states = 0
         @block_states = {}
@@ -464,7 +437,7 @@ module Naraku
           @states[at][2] = emit_block(block, ctx)
         end
         mark_reading_loops
-        rooted = compact(@states, start)
+        states, root = compact(@states, start)
         @skipped_states = 0
         @states.clear
         @block_states.clear
@@ -476,7 +449,7 @@ module Naraku
         @loop_contexts.clear
         @loop_entries.clear
         @repeat_regions.clear
-        rooted
+        unfold_loops(states, root)
       end
 
       #: () -> void
@@ -580,8 +553,8 @@ module Naraku
           codes.each { nxt = new_state(:code, it, nxt, 0) }
           nxt
         when IR::CharSet, IR::CharSetBack then new_state(:set, op.set, nxt, 0)
-        when IR::Any, IR::AnyBack then new_state(:set, any_set, nxt, 0)
-        when IR::AnyButNewline, IR::AnyButNewlineBack then new_state(:set, any_but_newline_set, nxt, 0)
+        when IR::Any, IR::AnyBack then new_state(:set, @ir.char_sets.any, nxt, 0)
+        when IR::AnyButNewline, IR::AnyButNewlineBack then new_state(:set, @ir.char_sets.any_but_newline, nxt, 0)
         when IR::StrFold then emit_fold(op.fold_str, op.fold, nxt)
         when IR::Assert then new_state(assertion_op(op.assertion), 0, nxt, 0)
         when IR::Peek then new_state(:peek, op.table, nxt, 0)
@@ -597,36 +570,6 @@ module Naraku
 
       # A Hash of the subset would not have the entries of all the assertions.
       #
-      #: () -> usize
-      def any_set
-        cached = @any_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..CodeRanges::MAX_CODE])
-        @any_set = set
-        set
-      end
-
-      #: () -> usize
-      def any_but_newline_set
-        cached = @any_but_newline_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
-        @any_but_newline_set = set
-        set
-      end
-
-      #: () -> usize
-      def zero_set
-        cached = @zero_set
-        return cached unless cached.nil?
-
-        set = @ir.set([0..0])
-        @zero_set = set
-        set
-      end
-
       #: (IR::assertion assertion) -> op
       def assertion_op(assertion)
         case assertion # rubocop:disable Style/HashLikeCase
@@ -675,16 +618,15 @@ module Naraku
         at[codes.size] = nxt
         codes.size.times do |k|
           i = codes.size - 1 - k
-          ways = [] #: Array[fold_way]
           unfolded = C.encoding_unfold_prefixes(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN])
-          unfolded.each { ways << [it[:folded_len], it[:code]] } # rubocop:disable Style/MapIntoArray
-          folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
-          ways << [1, codes[i]] if folded.size == 1 && folded[0] == codes[i]
           states = [] #: Array[usize]
-          ways.uniq.each do |n, code|
-            after = at[i + n]
-            states << read_folded(code, after) if after
+          unfolded.uniq.each do |prefix|
+            after = at[i + prefix[:folded_len]]
+            states << read_folded(prefix[:code], after) if after
           end
+          folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
+          after = at[i + 1]
+          states << read_folded(codes[i], after) if after && folded.size == 1 && folded[0] == codes[i]
           next if states.empty?
 
           at[i] = choices(states)
@@ -699,7 +641,7 @@ module Naraku
       #
       #: (u32 code, usize nxt) -> usize
       def read_folded(code, nxt)
-        code.zero? ? new_state(:set, zero_set, nxt, 0) : new_state(:code, code, nxt, 0)
+        code.zero? ? new_state(:set, @ir.char_sets.zero, nxt, 0) : new_state(:code, code, nxt, 0)
       end
 
       #: (usize block, usize ctx) -> usize

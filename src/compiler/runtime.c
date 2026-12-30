@@ -370,6 +370,11 @@ ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, si
   for (size_t i = 0; i < INK_PEEK_TABLE_LEN / 64; i++) {
     uint64_t first_word = word_at(first, first_len, i);
     uint64_t rest_word = word_at(rest, rest_len, i);
+    if ((first_word == 0 || first_word == UINT64_MAX) && (rest_word == 0 || rest_word == UINT64_MAX)) {
+      int ways = (first_word != 0) | ((rest_word != 0) << 1);
+      memset(out_table + i * 64, ways, 64);
+      continue;
+    }
     for (size_t j = 0; j < 8; j++) {
       uint64_t ways = spread_bits(first_word >> (j * 8)) | (spread_bits(rest_word >> (j * 8)) << 1);
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__

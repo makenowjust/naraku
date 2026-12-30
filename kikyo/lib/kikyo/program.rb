@@ -4,7 +4,6 @@ require_relative 'c_api'
 require_relative 'error'
 require_relative 'types'
 
-require_relative 'program/c_enums'
 require_relative 'program/constants'
 require_relative 'program/external_bindings'
 require_relative 'program/inheritance'
@@ -19,7 +18,6 @@ require_relative 'program/type_resolution'
 
 module Kikyo
   class Program
-    include CEnums
     include Constants
     include MethodDefinitions
     include MethodSets
@@ -102,7 +100,6 @@ module Kikyo
       end
       @c_api = CApi::Mapping.new(headers, @c_modules, project:, referenced: referenced.uniq)
       @c_modules.each { it.mapping = @c_api }
-      @c_api.c_enum = method(:c_enum_of)
       @host_methods = {}
       project.hosts.each do |host|
         api = @c_modules.find { it.prefix == host.prefix }

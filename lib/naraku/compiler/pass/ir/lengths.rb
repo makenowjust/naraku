@@ -20,9 +20,6 @@ module Naraku
       #
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
-      #   # @kikyo fields: fold_str fold
-      #   type folded_str = [usize, usize]
-      #
       #   # `bytes` is empty where the encoding has no character of the code.
       #   # @kikyo fields: len bytes
       #   type fold_option = [usize, String]
@@ -60,7 +57,7 @@ module Naraku
 
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
-      # @rbs @fold_lengths: Hash[folded_str, length]
+      # @rbs @fold_lengths: Hash[IR::folded_str, length]
       # @rbs @succ_starts: Array[usize]
       # @rbs @succs: Array[usize]
       # @rbs @succ_kinds: Array[u8]
@@ -135,7 +132,7 @@ module Naraku
         when IR::Str
           size = @ir.strs[op.str].bytesize
           [size, size]
-        when IR::CharSet then char_length_of_set(@ir.sets[op.set])
+        when IR::CharSet then char_length_of_set(@ir.ranges_for_set(op.set))
         when IR::Any, IR::AnyButNewline then [min_len, max_len]
         when IR::GraphemeCluster then [min_len, nil]
         when IR::StrFold then @fold_lengths[[op.fold_str, op.fold]] ||= fold_length(op.fold_str, op.fold)
@@ -158,6 +155,12 @@ module Naraku
         folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
         options << [1, encode(codes[i])] if folded.size == 1 && folded[0] == codes[i]
         options
+      end
+
+      #: (u32 code) -> String
+      def encode(code)
+        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
+        result[:status] == C::ENCODE_OK ? bytes : ''
       end
 
       private
@@ -216,12 +219,6 @@ module Naraku
         @end_anchor = end_anchor_of(rank)
         @required_blocks = chain
         @reach = reach
-      end
-
-      #: (u32 code) -> String
-      def encode(code)
-        result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
-        result[:status] == C::ENCODE_OK ? bytes : ''
       end
 
       #: () -> C::scheme_t
@@ -430,7 +427,7 @@ module Naraku
         return [min_len, max_len] if ranges.empty? || ranges[0].first.zero?
 
         last = ranges.last.last
-        return [1, 1] if C.scheme_info(scheme)[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE) && last <= 0x7F
+        return [1, 1] if FirstBytes.ascii_compatible?(@enc) && last <= 0x7F
         return [1, utf_8_length(last)] if scheme == C::SCHEME_UTF_8
 
         [min_len, max_len]

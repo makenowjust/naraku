@@ -29,9 +29,6 @@ module Naraku
       # @rbs!
       #   # @kikyo fields: index dir reading
       #   type visit = [usize, direction, Reading]
-      #
-      #   # @kikyo fields: key next
-      #   type cursor = [usize, usize]
 
       # @rbs @nodes: Array[Runtime::flat_node_t]
       # @rbs @groups: Array[usize]
@@ -56,12 +53,12 @@ module Naraku
 
         num_keys = @groups.size * 2
         found = Array.new(@nodes.size, false)
-        empty_components = components(edges, edges.map { it.reading.none })
+        empty_components = components(edges, true)
         edges.each do |edge|
           target = target_of(edge)
           found[edge.call] = true if edge.reading.none && empty_components[edge.from] == empty_components[target]
         end
-        all = components(edges, Array.new(edges.size, true))
+        all = components(edges, false)
         forward = Array.new(num_keys, false)
         backward = Array.new(num_keys, false)
         edges.each do |edge|
@@ -99,7 +96,7 @@ module Naraku
         nodes.size.times do |k|
           i = nodes.size - 1 - k
           node = nodes[i]
-          children = any_child?(may_read, i)
+          children = FlatNodes.any_child?(nodes, i, may_read)
           may_read[i] =
             case node[:type]
             when C::NODE_TYPE_LITERAL then !node[:buf].empty?
@@ -116,17 +113,6 @@ module Naraku
       def repeats?(node)
         upper = FlatNodes.upper_bound(node)
         upper.nil? || upper.positive?
-      end
-
-      #: (Array[bool] values, usize index) -> bool
-      def any_child?(values, index)
-        child = index + 1
-        while child < @nodes[index][:subtree_end]
-          return true if values[child]
-
-          child = @nodes[child][:subtree_end]
-        end
-        false
       end
 
       #: (Reading reading, direction dir, bool may_read, bool nullable) -> Reading
@@ -183,7 +169,7 @@ module Naraku
 
             upper = FlatNodes.upper_bound(node)
             more = upper.nil? || upper > 1
-            push_children(pending, index, dir, then_read(reading, dir, more && any_child?(@may_read, index), true))
+            push_children(pending, index, dir, then_read(reading, dir, more && FlatNodes.any_child?(@nodes, index, @may_read), true))
           when C::NODE_TYPE_ABSENCE
             # X is read from the current position, or after it.
             push_children(pending, index, dir, then_read(reading, dir, true, true))
@@ -240,64 +226,15 @@ module Naraku
         end
       end
 
-      # By the edges that are `used` (Kosaraju's algorithm).
-      #
-      #: (Array[Edge] edges, Array[bool] used) -> Array[usize]
-      def components(edges, used)
-        num_keys = @groups.size * 2
-        outgoing = [] #: Array[Array[usize]]
-        incoming = [] #: Array[Array[usize]]
-        num_keys.times do
-          outgoing << []
-          incoming << []
+      #: (Array[Edge] edges, bool empty_only) -> Array[usize]
+      def components(edges, empty_only)
+        graph = CallGraph.new(@groups.size * 2)
+        edges.each do |edge|
+          next if empty_only && !edge.reading.none
+
+          graph.add_edge(edge.from, target_of(edge))
         end
-        edges.each_with_index do |edge, i|
-          next unless used[i]
-
-          outgoing[edge.from] << i
-          incoming[target_of(edge)] << i
-        end
-        order = [] #: Array[usize]
-        visited = Array.new(num_keys, false)
-        num_keys.times do |root|
-          next if visited[root]
-
-          visited[root] = true
-          stack = [[root, 0]] #: Array[cursor]
-          until stack.empty?
-            key, k = stack.last
-            if k == outgoing[key].size
-              order << key
-              stack.pop
-              next
-            end
-            stack[stack.size - 1] = [key, k + 1]
-            target = target_of(edges[outgoing[key][k]])
-            next if visited[target]
-
-            visited[target] = true
-            stack << [target, 0]
-          end
-        end
-        component = Array.new(num_keys, num_keys)
-        order.size.times do |j|
-          root = order[order.size - 1 - j]
-          next if component[root] != num_keys
-
-          component[root] = root
-          pending = [root] #: Array[usize]
-          until pending.empty?
-            key = pending.pop
-            incoming[key].each do |i|
-              source = edges[i].from
-              next if component[source] != num_keys
-
-              component[source] = root
-              pending << source
-            end
-          end
-        end
-        component
+        graph.components
       end
     end
   end

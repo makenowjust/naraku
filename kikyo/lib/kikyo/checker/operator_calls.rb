@@ -16,12 +16,12 @@ module Kikyo
         if Operators::ARITH_OPS.include?(name)
           raise error(node, "#{name} takes one value") unless args.size == 1
 
-          return arith(name, receiver, expression(args[0], operand_type(receiver)), node)
+          return integer_operation(name, receiver, expression(args[0], operand_type(receiver)), node)
         end
         if Operators::BITWISE_OPS.include?(name) || (name == :<< && int_like?(receiver))
           raise error(node, "#{name} takes one value") unless args.size == 1
 
-          return bitwise(name, receiver, expression(args[0]), node)
+          return integer_operation(name, receiver, expression(args[0]), node)
         end
         return int_bits_test(name, receiver, args, node) if INT_BITS_TESTS.include?(name) && int_like?(receiver)
 
@@ -46,7 +46,7 @@ module Kikyo
       def int_bits_test(name, receiver, args, node)
         raise error(node, "#{name} takes one value") unless args.size == 1
 
-        bits = bitwise(:&, receiver, expression(args[0]), node)
+        bits = integer_operation(:&, receiver, expression(args[0]), node)
         compare(name == :anybits? ? :!= : :==, bits, IR::IntLit.new(0, Types::Literal.new(0), node), node)
       end
 

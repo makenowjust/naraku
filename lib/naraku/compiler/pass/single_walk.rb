@@ -35,7 +35,8 @@ module Naraku
         :peeks, #: usize
         :warnings, #: usize
         :groups, #: usize
-        :waiting #: usize
+        :waiting, #: usize
+        :places #: usize
       )
 
       # A node that the walk is in: an alternation has the push of its branch,
@@ -144,11 +145,11 @@ module Naraku
       # of 2 ranges, and of its instructions 2 (a `SPLIT_PEEK`, a `SET` and a
       # `LOOP_SET`, or a `PUSH` and a `JUMP`) if it is bounded and otherwise 4
       # (a `MEMO`, a `PUSH` and 2 `JUMP`s); of an alternation, a `PUSH` and a
-      # `JUMP` of each child; of a group or a concatenation, nothing; a frame
-      # of each group, capture, concatenation, alternation and quantifier; and
-      # the `MATCH`. Of the classes: a range of each code and complement, 5 of
-      # a type, a warning of each child of a union, and a frame of each union
-      # and complement.
+      # `JUMP` for each child except the last; of a group or a concatenation,
+      # nothing; a frame of each group, capture, concatenation, alternation
+      # and quantifier; and the `MATCH`. Of the classes: a range of each code
+      # and complement, 5 of a type, a warning of each child of a union, and
+      # a frame of each union and complement.
       #
       # @kikyo no_arena
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs) -> Bounds
@@ -174,18 +175,18 @@ module Naraku
             kinds = false unless class_taken?(exprs, node)
           when C::NODE_TYPE_CAPTURE then units += 2
           when C::NODE_TYPE_QUANTIFIER
-            kinds = false unless quantifier_taken?(node, i)
+            kinds = false unless quantifier_taken?(nodes, i)
             units += node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND) ? 2 : 4
             strs += 1
-            bytes += TreeRewrites::INK_PEEK_SIZE
+            bytes += Runtime::PEEK_SIZE
             sets += 1
             ranges += 4
             peeks += 1
           when C::NODE_TYPE_ALT
             c = i + 1
             while c < node[:subtree_end]
-              units += 2
               c = nodes[c][:subtree_end]
+              units += 2 if c < node[:subtree_end]
             end
           when C::NODE_TYPE_DOT then units += 1
           when C::NODE_TYPE_ASSERTION
@@ -218,11 +219,15 @@ module Naraku
       end
 
       # @kikyo no_arena
-      #: (Runtime::flat_node_t node, usize i) -> bool
-      def quantifier_taken?(node, i)
-        bounded = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
-        node[:quantifier_type] != C::QUANTIFIER_TYPE_POSSESSIVE && node[:subtree_end] != i + 1 && node[:lower_bound] <= 1 &&
-          (!bounded || node[:upper_bound] == 1)
+      #: (Array[Runtime::flat_node_t] nodes, usize i) -> bool
+      def quantifier_taken?(nodes, i)
+        node = nodes[i]
+        return false if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE || node[:subtree_end] == i + 1 || node[:lower_bound] > 1
+        return node[:upper_bound] == 1 if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_UPPER_BOUND)
+
+        # An optional child makes the body nullable, which close_quantifier rejects.
+        child = nodes[lone_child(nodes, i + 1)]
+        child[:type] != C::NODE_TYPE_QUANTIFIER || child[:lower_bound].positive?
       end
 
       # @kikyo no_arena
@@ -251,7 +256,7 @@ module Naraku
       #: (Array[Runtime::flat_node_t] nodes, Array[Runtime::flat_class_expr_t] exprs, Parts parts) -> Walked?
       def walk(nodes, exprs, parts)
         frames = parts.frames
-        counts = Counts.new(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        counts = Counts.new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         depth = 0 #: usize
         i = 0 #: usize
         while true # rubocop:disable Style/InfiniteLoop
@@ -317,15 +322,19 @@ module Naraku
           parts.peeks[k].exit_bytes = groups[parts.peeks[k].group].bits
           k += 1
         end
-        Walked.new(emit(parts, counts, :match, 0, 0, 0), facts)
+        Walked.new(emit(parts, counts, Runtime::OP_MATCH, 0, 0, 0), facts)
       end
 
       # @kikyo no_arena
-      #: (Parts parts, Counts counts, Lowering::opcode op, u32 a, u32 b, u32 c) -> Counts
+      #: (Parts parts, Counts counts, Runtime::opcode_t op, u32 a, u32 b, u32 c) -> Counts
       def emit(parts, counts, op, a, b, c)
-        Lowering.put_insn(parts.insns, counts.units, op, a, b, c)
-        Counts.new(counts.units + Lowering.units(op), counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks,
-                   counts.warnings, counts.groups, counts.waiting)
+        Bytecode.put_insn(parts.insns, counts.units, op, a, b, c)
+        places = counts.places
+        case op
+        when Runtime::OP_MEMO, Runtime::OP_LOOP_SET then places += 1
+        end
+        Counts.new(counts.units + Runtime.insn_units(op), counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks,
+                   counts.warnings, counts.groups, counts.waiting, places)
       end
 
       # The target of the instruction at the unit `at` is the next unit.
@@ -333,8 +342,8 @@ module Naraku
       # @kikyo no_arena
       #: (Parts parts, Counts counts, usize at) -> void
       def fix_here(parts, counts, at)
-        split = Lowering.code_at(parts.insns, at) == Runtime.insn_code(:split_peek)
-        Lowering.put_operand(parts.insns, at, split ? 1 : 0, counts.units)
+        split = Bytecode.code_at(parts.insns, at) == Runtime::OP_SPLIT_PEEK
+        Bytecode.put_operand(parts.insns, at, split ? 1 : 0, counts.units)
       end
 
       # @kikyo no_arena
@@ -355,7 +364,7 @@ module Naraku
       def open_node(parts, counts, d, i, node)
         case node[:type]
         when C::NODE_TYPE_CAPTURE
-          after = emit(parts, counts, :capture_begin, node[:capture_num], 0, 0)
+          after = emit(parts, counts, Runtime::OP_CAPTURE_BEGIN, node[:capture_num], 0, 0)
           enter(parts, after, d, i, Facts.new(0, true), 0, 0, 0)
           after
         when C::NODE_TYPE_ALT
@@ -379,16 +388,16 @@ module Naraku
           return counts
         end
         if bounded && greedy
-          after = emit(parts, add_peek(parts, counts, 0), :split_peek, counts.strs, 0, 0)
+          after = emit(parts, add_peek(parts, counts, 0), Runtime::OP_SPLIT_PEEK, counts.strs, 0, 0)
           enter(parts, after, d, i, empty, counts.units, counts.peeks, 0)
           return after
         end
         if bounded
-          after = emit(parts, counts, :push, 0, 0, 0)
+          after = emit(parts, counts, Runtime::OP_PUSH, 0, 0, 0)
           exit = counts.units
           unless greedy
             exit = after.units
-            after = emit(parts, after, :jump, 0, 0, 0)
+            after = emit(parts, after, Runtime::OP_JUMP, 0, 0, 0)
             fix_here(parts, after, counts.units)
           end
           enter(parts, after, d, i, empty, exit, 0, 0)
@@ -397,13 +406,13 @@ module Naraku
         after = counts
         exit = NO_JUMP
         if min.zero?
-          after = emit(parts, after, :memo, Lowering::NO_MEMO, 0, 0)
+          after = emit(parts, after, Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0)
           exit = after.units
-          after = emit(parts, after, :push, 0, 0, 0)
+          after = emit(parts, after, Runtime::OP_PUSH, 0, 0, 0)
           unless greedy
             push = exit
             exit = after.units
-            after = emit(parts, after, :jump, 0, 0, 0)
+            after = emit(parts, after, Runtime::OP_JUMP, 0, 0, 0)
             fix_here(parts, after, push)
           end
         end
@@ -419,7 +428,7 @@ module Naraku
         return counts unless node[:type] == C::NODE_TYPE_ALT && nodes[i][:subtree_end] != node[:subtree_end]
 
         parts.frames[d].a = counts.units
-        emit(parts, counts, :push, 0, 0, 0)
+        emit(parts, counts, Runtime::OP_PUSH, 0, 0, 0)
       end
 
       # @kikyo no_arena
@@ -439,7 +448,7 @@ module Naraku
           return counts if i == node[:subtree_end]
 
           jump = counts.units
-          after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
+          after = emit(parts, counts, Runtime::OP_JUMP, parts.frames[d].b, 0, 0)
           parts.frames[d].b = jump
           fix_here(parts, after, parts.frames[d].a)
           after
@@ -463,14 +472,14 @@ module Naraku
         node = nodes[parts.frames[d].node]
         facts = Facts.new(parts.frames[d].first_bytes, parts.frames[d].nullable)
         case node[:type]
-        when C::NODE_TYPE_CAPTURE then Walked.new(emit(parts, counts, :capture_end, node[:capture_num], 0, 0), facts)
+        when C::NODE_TYPE_CAPTURE then Walked.new(emit(parts, counts, Runtime::OP_CAPTURE_END, node[:capture_num], 0, 0), facts)
         when C::NODE_TYPE_ALT
           return Walked.new(counts, Facts.new(0, true)) if parts.frames[d].c.zero?
 
           jump = parts.frames[d].b
           while jump != NO_JUMP
-            next_jump = Lowering.operand(parts.insns, jump, 0)
-            Lowering.put_operand(parts.insns, jump, 0, counts.units)
+            next_jump = Bytecode.operand(parts.insns, jump, 0)
+            Bytecode.put_operand(parts.insns, jump, 0, counts.units)
             jump = next_jump
           end
           Walked.new(counts, facts)
@@ -501,15 +510,15 @@ module Naraku
 
         counts = follow(parts, counts, parts.frames[d].peeks, counts.peeks, optional)
         if min.zero?
-          after = emit(parts, counts, :jump, parts.frames[d].b, 0, 0)
+          after = emit(parts, counts, Runtime::OP_JUMP, parts.frames[d].b, 0, 0)
           fix_here(parts, after, parts.frames[d].a)
           return Walked.new(after, optional)
         end
-        after = emit(parts, counts, :memo, Lowering::NO_MEMO, 0, 0)
-        return Walked.new(emit(parts, after, :push, parts.frames[d].c, 0, 0), body) unless greedy
+        after = emit(parts, counts, Runtime::OP_MEMO, Runtime::NO_MEMO, 0, 0)
+        return Walked.new(emit(parts, after, Runtime::OP_PUSH, parts.frames[d].c, 0, 0), body) unless greedy
 
         exit = after.units
-        after = emit(parts, emit(parts, after, :push, 0, 0, 0), :jump, parts.frames[d].c, 0, 0)
+        after = emit(parts, emit(parts, after, Runtime::OP_PUSH, 0, 0, 0), Runtime::OP_JUMP, parts.frames[d].c, 0, 0)
         fix_here(parts, after, exit)
         Walked.new(after, body)
       end
@@ -530,17 +539,19 @@ module Naraku
           end
           parts.strs[counts.strs] = { offset: counts.bytes, len: buf.bytesize }
           added = Counts.new(counts.units, counts.strs + 1, counts.bytes + buf.bytesize, counts.sets, counts.ranges, counts.peeks,
-                             counts.warnings, counts.groups, counts.waiting)
-          Walked.new(emit(parts, added, :str, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
+                             counts.warnings, counts.groups, counts.waiting, counts.places)
+          Walked.new(emit(parts, added, Runtime::OP_STR, counts.strs, 0, 0), Facts.new(byte_bits(buf.getbyte(0)), false))
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_CLASS
           classed = char_set(nodes, exprs, parts, counts, i)
           return nil if classed.nil? || classed.facts.first.nobits?(FirstBytes::ALL_BYTES)
 
           counts = classed.counts
           added = put_set(parts, counts, classed.facts.first)
-          Walked.new(emit(parts, added, :set, counts.sets, 0, 0), Facts.new(first_bytes_of_set(classed.facts.first), false))
+          Walked.new(emit(parts, added, Runtime::OP_SET, counts.sets, 0, 0),
+                     Facts.new(first_bytes_of_set(classed.facts.first), false))
         when C::NODE_TYPE_DOT
-          op = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? :any : :any_but_newline #: Lowering::opcode
+          newline = node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE)
+          op = newline ? Runtime::OP_ANY : Runtime::OP_ANY_BUT_NEWLINE #: Runtime::opcode_t
           Walked.new(emit(parts, counts, op, 0, 0, 0), Facts.new(FirstBytes::ALL_BYTES, false))
         when C::NODE_TYPE_ASSERTION
           anchor = anchor_of(node, i)
@@ -551,16 +562,16 @@ module Naraku
       end
 
       # @kikyo no_arena
-      #: (Runtime::flat_node_t node, usize i) -> Lowering::opcode?
+      #: (Runtime::flat_node_t node, usize i) -> Runtime::opcode_t?
       def anchor_of(node, i)
         return nil if node[:subtree_end] != i + 1
 
         case node[:assertion_type]
-        when C::ASSERTION_TYPE_BEGIN_OF_LINE then :begin_line
-        when C::ASSERTION_TYPE_END_OF_LINE then :end_line
-        when C::ASSERTION_TYPE_BEGIN_OF_STRING then :begin_string
-        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then :end_string
-        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then :end_string_loose
+        when C::ASSERTION_TYPE_BEGIN_OF_LINE then Runtime::OP_BEGIN_LINE
+        when C::ASSERTION_TYPE_END_OF_LINE then Runtime::OP_END_LINE
+        when C::ASSERTION_TYPE_BEGIN_OF_STRING then Runtime::OP_BEGIN_STRING
+        when C::ASSERTION_TYPE_END_OF_STRING_STRICT then Runtime::OP_END_STRING
+        when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then Runtime::OP_END_STRING_LOOSE
         end
       end
 
@@ -623,7 +634,7 @@ module Naraku
         case child[:type]
         when C::NODE_TYPE_LITERAL then set = 1 << child[:buf].getbyte(0)
         when C::NODE_TYPE_DOT
-          set = child[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << TreeRewrites::NEWLINE)
+          set = child[:flags].anybits?(Runtime::FLAT_NODE_FLAG_ALLOWS_NEWLINE) ? FirstBytes::ALL_BYTES : FirstBytes::ALL_BYTES ^ (1 << Runtime::NEWLINE)
         else
           classed = char_set(nodes, exprs, parts, counts, c)
           return nil if classed.nil?
@@ -635,8 +646,9 @@ module Naraku
 
         first = first_bytes_of_set(set)
         after = add_peek(parts, put_set(parts, counts, set), first)
-        after = emit(parts, after, :set, counts.sets, 0, 0) if nodes[i][:lower_bound] == 1
-        Walked.new(emit(parts, after, :loop_set, counts.sets, counts.strs, Lowering::NO_MEMO), Facts.new(first, nodes[i][:lower_bound].zero?))
+        after = emit(parts, after, Runtime::OP_SET, counts.sets, 0, 0) if nodes[i][:lower_bound] == 1
+        Walked.new(emit(parts, after, Runtime::OP_LOOP_SET, counts.sets, counts.strs, Runtime::NO_MEMO),
+                   Facts.new(first, nodes[i][:lower_bound].zero?))
       end
 
       # The set of the codes of the class or the type `i`, those below 0x80 as
@@ -669,7 +681,7 @@ module Naraku
             if depth.zero?
               sort_warnings(parts.warnings, counts.warnings, warnings)
               after = Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, warnings,
-                                 counts.groups, counts.waiting)
+                                 counts.groups, counts.waiting, counts.places)
               return Walked.new(after, Facts.new(set, false))
             end
 
@@ -794,6 +806,8 @@ module Naraku
       # @kikyo no_arena
       #: (Parts parts, Counts counts, usize first, usize last, Facts facts) -> Counts
       def follow(parts, counts, first, last, facts)
+        return counts if counts.waiting.zero?
+
         waiting = parts.waiting
         hi = counts.waiting
         hi -= 1 while hi.positive? && waiting[hi - 1].peek >= last
@@ -835,14 +849,14 @@ module Naraku
         end
         parts.waiting[lo].group = g
         Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings, g + 1,
-                   lo + 1)
+                   lo + 1, counts.places)
       end
 
       # @kikyo no_arena
       #: (Counts counts, usize waiting) -> Counts
       def with_waiting(counts, waiting)
         Counts.new(counts.units, counts.strs, counts.bytes, counts.sets, counts.ranges, counts.peeks, counts.warnings,
-                   counts.groups, waiting)
+                   counts.groups, waiting, counts.places)
       end
 
       # A peek of the first bytes `way`, which waits for the nodes after it,
@@ -858,9 +872,9 @@ module Naraku
         parts.groups[counts.groups].bits = 0
         parts.waiting[counts.waiting].peek = counts.peeks
         parts.waiting[counts.waiting].group = counts.groups
-        parts.strs[counts.strs] = { offset: counts.bytes, len: TreeRewrites::INK_PEEK_SIZE }
-        Counts.new(counts.units, counts.strs + 1, counts.bytes + TreeRewrites::INK_PEEK_SIZE, counts.sets, counts.ranges,
-                   counts.peeks + 1, counts.warnings, counts.groups + 1, counts.waiting + 1)
+        parts.strs[counts.strs] = { offset: counts.bytes, len: Runtime::PEEK_SIZE }
+        Counts.new(counts.units, counts.strs + 1, counts.bytes + Runtime::PEEK_SIZE, counts.sets, counts.ranges,
+                   counts.peeks + 1, counts.warnings, counts.groups + 1, counts.waiting + 1, counts.places)
       end
 
       # The set of the codes `set`, which is not empty, as its ranges in the
@@ -893,22 +907,7 @@ module Naraku
         end
         parts.set_ends[counts.sets] = last
         Counts.new(counts.units, counts.strs, counts.bytes, counts.sets + 1, last, counts.peeks, counts.warnings, counts.groups,
-                   counts.waiting)
-      end
-
-      # The memo places of a fast compile: the heads of the loops.
-      #
-      # @kikyo no_arena
-      #: (Array[Runtime::insn_t] insns, usize len) -> usize
-      def places(insns, len)
-        count = 0 #: usize
-        k = 0 #: usize
-        while k < len
-          code = Lowering.code_at(insns, k)
-          count += 1 if code == Runtime.insn_code(:memo) || code == Runtime.insn_code(:loop_set)
-          k += Runtime.insn_units(code)
-        end
-        count
+                   counts.waiting, counts.places)
       end
     end
   end

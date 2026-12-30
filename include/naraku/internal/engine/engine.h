@@ -9,6 +9,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_ENGINE_H
 #define NARAKU_INTERNAL_ENGINE_ENGINE_H
 
+#include <naraku/internal/allocator.h>
 #include <naraku/internal/attributes.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
@@ -37,6 +38,8 @@ typedef enum {
 } ink_insn_slot_t;
 
 #define INK_SLOT_A_MAX ((UINT32_C(1) << 24) - 1)
+/** The most instruction units or items addressable by a 24-bit index. */
+#define INK_MAX_PARTS (INK_SLOT_A_MAX + 1)
 
 static inline uint32_t ink_insn_op(const ink_insn_t* insn) {
   return insn->words[0] & 0xFF;
@@ -72,6 +75,7 @@ static inline uint32_t ink_insn_loop_scan(const ink_insn_t* insn) {
 
 /** An entry for each byte, and one for the end of the string. */
 #define INK_PEEK_SIZE 257
+#define INK_NEWLINE UINT32_C(0x0A)
 
 typedef struct {
   uint64_t max;
@@ -617,6 +621,17 @@ static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_
   return prog->str_bytes + prog->strs[i].offset;
 }
 
+// A one-unit instruction followed by MATCH.
+static inline bool ink_single_instruction(const ink_program_body_t* prog) {
+  return prog->num_insns == 2 && ink_insn_op(&prog->insns[1]) == INK_OP_MATCH;
+}
+
+static inline uint8_t
+ink_split_peek(const ink_program_body_t* prog, const ink_insn_t* pc, const uint8_t* str, size_t len, size_t pos) {
+  const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(pc, INK_ARG_SPLIT_PEEK_PEEK));
+  return table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
+}
+
 bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout);
 
 /** The numbers of the items of the arrays of a program, which place them in its block. */
@@ -654,7 +669,6 @@ typedef struct ink_scheme_bytes ink_scheme_bytes_t;
 
 /** Where the arrays of a program are in its block, by their offsets. */
 typedef struct {
-  ink_program_body_counts_t counts;
   /** NULL if the block has the heads of the scheme, `heads`. */
   const ink_scheme_bytes_t* scheme;
   bool heads[256];
@@ -674,8 +688,33 @@ bool ink_program_body_layout(
 );
 
 /** Makes `block`, of `layout->size` bytes, a program whose arrays are where `layout` places them, empty. */
-ink_program_body_t*
-ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout);
+ink_program_body_t* ink_program_body_init(
+  uint8_t* block,
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* c,
+  const ink_program_body_layout_t* layout
+);
+
+/** Computes the layout and initializes a newly allocated program. */
+static inline nk_error_t ink_program_body_alloc(
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* counts,
+  ink_program_body_layout_t* layout,
+  ink_program_body_t** out
+) {
+  if (!ink_program_body_layout(enc, counts, layout)) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  uint8_t* block = NARAKU_XMALLOC(layout->size);
+  if (block == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  *out = ink_program_body_init(block, enc, counts, layout);
+  return NK_SUCCESS;
+}
+
+void ink_program_body_put_nfa(ink_nfa_t* to, const ink_nfa_t* from);
+void ink_program_body_put_alphabet(ink_alphabet_t* to, const ink_alphabet_t* from);
 
 /** Verifies `prog`, whose arrays and fields the caller has written, and frees it if it fails. */
 nk_error_t ink_program_body_finish(
@@ -825,6 +864,8 @@ const char* ink_insn_name(size_t op);
 
 #define INK_INSN_NUM_OPERANDS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) n,
 #define INK_INSN_UNITS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) units,
+#define INK_INSN_MEMO_OPERAND_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) \
+  (k0 == INK_OPERAND_MEMO ? 0 : k1 == INK_OPERAND_MEMO ? 1 : k2 == INK_OPERAND_MEMO ? 2 : n),
 #define INK_INSN_SLOTS_OF(NAME, name, n, units, k0, k1, k2, s0, s1, s2) {s0, s1, s2},
 
 static inline size_t ink_insn_num_operands(size_t op) {
@@ -844,8 +885,15 @@ static inline size_t ink_insn_units(size_t op) {
   return op < INK_OP_COUNT ? units[op] : 0;
 }
 
+/** Index of the memo operand, or the operand count if there is none. */
+static inline size_t ink_insn_memo_operand(size_t op) {
+  static const uint8_t indices[INK_OP_ALL_COUNT] = {INK_INSNS(INK_INSN_MEMO_OPERAND_OF)};
+  return op < INK_OP_COUNT ? indices[op] : 0;
+}
+
 #undef INK_INSN_NUM_OPERANDS_OF
 #undef INK_INSN_UNITS_OF
+#undef INK_INSN_MEMO_OPERAND_OF
 #undef INK_INSN_SLOTS_OF
 
 const char* ink_insn_operand_kind(size_t op, size_t i);
@@ -897,8 +945,6 @@ uint32_t ink_match_state_engines_used(const ink_match_state_t* state);
 bool ink_program_has_nfa(const ink_program_body_t* prog);
 
 bool ink_program_has_dfa(const ink_program_body_t* prog);
-
-const char* ink_nfa_op_name(size_t op);
 
 nk_error_t ink_match_by_state(
   ink_match_state_t* state,

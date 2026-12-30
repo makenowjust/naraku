@@ -141,7 +141,7 @@ static bool class_set_complements(const ink_flat_node_array_t* nodes, const ink_
 }
 
 static nk_error_t
-warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
+warnings_of(const ink_parser_warning_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
   if (places->len == 0) {
     return NK_SUCCESS;
   }
@@ -150,11 +150,7 @@ warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   for (size_t i = 0; i < places->len; i++) {
-    warnings[i] = (nk_parser_warning_t){
-      .warning = places->items[i].warning,
-      .offset = places->items[i].offset,
-      .length = places->items[i].length,
-    };
+    warnings[i] = places->items[i];
   }
   *out_warnings = warnings;
   *out_len = places->len;
@@ -177,24 +173,17 @@ static const ink_full_compile_ops_t full_compile_ops = {
 };
 
 // In the tail of the program, which `compile_options_of` asks for.
-static void with_full_compile_source(
-  nk_program_t* prog,
-  const uint8_t* source,
-  size_t source_len,
-  const nk_encoding_t* source_enc,
-  const nk_pattern_options_t* options
-) {
+static void with_full_compile_source(nk_program_t* prog, const nk_pattern_t* pattern) {
   if (prog == NULL || !prog->body->fast_compile) {
     return;
   }
   full_compile_source_t* full = ink_program_tail(prog);
-  INK_ASSERT(full != NULL && prog->tail_size == sizeof(full_compile_source_t) + source_len);
-  full->source_enc = source_enc;
-  full->options = *options;
-  full->options.parser_options.stack_base = 0;
-  full->source_len = source_len;
-  if (source_len > 0) {
-    memcpy(full->source, source, source_len);
+  INK_ASSERT(full != NULL && prog->tail_size == sizeof(full_compile_source_t) + pattern->source_len);
+  full->source_enc = pattern->source_enc;
+  full->options = pattern->options;
+  full->source_len = pattern->source_len;
+  if (pattern->source_len > 0) {
+    memcpy(full->source, pattern->source, pattern->source_len);
   }
   ink_program_set_full_compile_ops(prog, &full_compile_ops);
 }
@@ -349,7 +338,7 @@ typedef struct {
   bool fixed;
   ink_flat_node_array_t* nodes;
   ink_flat_class_expr_array_t* exprs;
-  ink_pattern_checks_warning_array_t* warnings;
+  ink_parser_warning_array_t* warnings;
 } checked_t;
 
 static void check_flat_nodes(ink_compiler_t* compiler, void* context) {
@@ -370,30 +359,6 @@ static void check_flat_nodes(ink_compiler_t* compiler, void* context) {
   );
 }
 
-typedef struct {
-  const nk_parse_result_t* result;
-  const nk_encoding_t* enc;
-  nk_encoding_cache_t* encoding_cache;
-  const ink_compile_options_t* options;
-  nk_program_t* program;
-} compiled_t;
-
-static void compile_flat_nodes(ink_compiler_t* compiler, void* context) {
-  compiled_t* compiled = context;
-  ink_flat_node_array_t* nodes;
-  ink_flat_class_expr_array_t* exprs;
-  ink_flat_nodes_of(compiler, &compiler->arenas[0], compiled->result, &nodes, &exprs);
-  compiled->program = ink_program_of_flat_nodes(
-    compiler,
-    compiled->result,
-    nodes,
-    exprs,
-    compiled->enc,
-    compiled->encoding_cache,
-    compiled->options
-  );
-}
-
 // The pattern of `program`, of the single-walk compile, which takes the
 // warnings.
 static nk_error_t single_walk_pattern(
@@ -406,14 +371,9 @@ static nk_error_t single_walk_pattern(
   size_t num_warnings,
   nk_program_t* program
 ) {
-  const ink_flat_node_t* node_items;
-  size_t num_nodes;
-  const ink_flat_class_expr_t* expr_items;
-  size_t num_exprs;
-  nk_error_t err = ink_parse_result_flat_nodes(result, &node_items, &num_nodes);
-  if (err == NK_SUCCESS) {
-    err = ink_parse_result_flat_class_exprs(result, &expr_items, &num_exprs);
-  }
+  ink_flat_node_array_t nodes;
+  ink_flat_class_expr_array_t exprs;
+  nk_error_t err = ink_flat_arrays_of(result, &nodes, &exprs);
   if (err == NK_SUCCESS) {
     err = pattern_fill(pattern, result, options, warnings, num_warnings);
   }
@@ -421,13 +381,11 @@ static nk_error_t single_walk_pattern(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_flat_node_array_t nodes = {.items = (ink_flat_node_t*)node_items, .len = num_nodes, .cap = num_nodes};
-  ink_flat_class_expr_array_t exprs = {.items = (ink_flat_class_expr_t*)expr_items, .len = num_exprs, .cap = num_exprs};
   fixed = fixed || !ascii_only(result, &nodes, &exprs);
   pattern->enc = fixed ? enc : &nk_encoding_us_ascii;
   pattern->fixed_encoding = fixed;
   pattern->class_set_complements = class_set_complements(&nodes, &exprs);
-  with_full_compile_source(program, pattern->source, pattern->source_len, pattern->source_enc, &options);
+  with_full_compile_source(program, pattern);
   return NK_SUCCESS;
 }
 
@@ -472,31 +430,21 @@ static nk_error_t parse_and_check(
   const nk_parse_result_t* result = pattern->result;
   if (out_single_walk_program != NULL) {
     ink_compile_options_t compile_options = compile_options_of(&options, true, pattern->source_len);
-    ink_pipeline_settings_t settings = ink_compile_settings_of(result, &compile_options);
-    if (ink_single_walk_allowed(&settings, enc)) {
-      nk_parser_warning_t* warnings;
-      size_t num_warnings;
-      err = ink_single_walk_program(
-        result,
-        enc,
-        &compile_options,
-        &warnings,
-        &num_warnings,
-        &pattern->single_walk_untaken,
-        out_single_walk_program
-      );
+    nk_parser_warning_t* warnings;
+    size_t num_warnings;
+    ink_compile_input_t input = ink_compile_input(result, enc, &compile_options);
+    err =
+      ink_single_walk_program(&input, &warnings, &num_warnings, &pattern->single_walk_untaken, out_single_walk_program);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    if (*out_single_walk_program != NULL) {
+      err = single_walk_pattern(pattern, result, enc, fixed, options, warnings, num_warnings, *out_single_walk_program);
       if (err != NK_SUCCESS) {
-        return err;
+        nk_program_free(*out_single_walk_program);
+        *out_single_walk_program = NULL;
       }
-      if (*out_single_walk_program != NULL) {
-        err =
-          single_walk_pattern(pattern, result, enc, fixed, options, warnings, num_warnings, *out_single_walk_program);
-        if (err != NK_SUCCESS) {
-          nk_program_free(*out_single_walk_program);
-          *out_single_walk_program = NULL;
-        }
-        return err;
-      }
+      return err;
     }
   }
   ink_compiler_t compiler;
@@ -710,97 +658,42 @@ nk_pattern_group_number(const nk_pattern_t* pattern, const uint8_t* name, size_t
   return entry->group_nums[entry->num_groups - 1];
 }
 
-// A fast compile keeps what makes its full compile, of which `result` is the parse.
 static nk_error_t program_of_result(
   const nk_parse_result_t* result,
-  const uint8_t* source,
-  size_t source_len,
-  const nk_encoding_t* source_enc,
-  const nk_pattern_options_t* pattern_options,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  bool fast_compile,
+  const ink_compile_options_t* options,
   bool single_walk_untaken,
   nk_parser_error_t* out_error,
   nk_program_t** out_program
 ) {
-  *out_program = NULL;
-  ink_compile_options_t options = compile_options_of(pattern_options, fast_compile, source_len);
-  ink_pipeline_settings_t settings = ink_compile_settings_of(result, &options);
-  compiled_t compiled = {
-    .result = result,
-    .enc = enc,
-    .encoding_cache = encoding_cache,
-    .options = &options,
-  };
-  nk_error_t err = NK_SUCCESS;
-  if (!single_walk_untaken && ink_single_walk_allowed(&settings, enc)) {
-    err = ink_single_walk_program(result, enc, &options, NULL, NULL, NULL, &compiled.program);
+  ink_compile_input_t input = ink_compile_input(result, enc, options);
+  if (!single_walk_untaken) {
+    nk_error_t err = ink_single_walk_program(&input, NULL, NULL, NULL, out_program);
+    if (err != NK_SUCCESS || *out_program != NULL) {
+      return err;
+    }
   }
-  if (err == NK_SUCCESS && compiled.program == NULL) {
-    ink_compiler_t compiler;
-    ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
-    err = ink_compiler_run(&compiler, compile_flat_nodes, &compiled);
-    set_compiler_error(&compiler, err, out_error);
-    ink_compiler_free(&compiler);
-  }
-  if (err == NK_SUCCESS) {
-    with_full_compile_source(compiled.program, source, source_len, source_enc, pattern_options);
-    *out_program = compiled.program;
-  }
-  return err;
-}
-
-static nk_error_t program_of_source(
-  const uint8_t* source,
-  size_t source_len,
-  const nk_encoding_t* source_enc,
-  const nk_pattern_options_t* pattern_options,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  bool fast_compile,
-  bool single_walk_untaken,
-  nk_parser_error_t* out_error,
-  nk_program_t** out_program
-) {
-  *out_program = NULL;
-  nk_parse_result_t* result = NULL;
-  nk_error_t err = nk_parse(source, source_len, source_enc, pattern_options->parser_options, out_error, &result);
-  if (err == NK_SUCCESS) {
-    err = program_of_result(
-      result,
-      source,
-      source_len,
-      source_enc,
-      pattern_options,
-      enc,
-      encoding_cache,
-      fast_compile,
-      single_walk_untaken,
-      out_error,
-      out_program
-    );
-  }
-  nk_parse_result_free(result);
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, nk_parse_result_limits(result)->max_parse_arena_size);
+  nk_error_t err = ink_compile_flat_nodes(&compiler, &input, encoding_cache, false, out_program);
+  set_compiler_error(&compiler, err, out_error);
+  ink_compiler_free(&compiler);
   return err;
 }
 
 static nk_error_t
 full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_program_body_t** out) {
   const full_compile_source_t* full = source;
-  nk_program_t* prog;
-  nk_error_t err = program_of_source(
-    full->source,
-    full->source_len,
-    full->source_enc,
-    &full->options,
-    enc,
-    cache,
-    false,
-    false,
-    NULL,
-    &prog
-  );
+  nk_parse_result_t* result = NULL;
+  nk_error_t err =
+    nk_parse(full->source, full->source_len, full->source_enc, full->options.parser_options, NULL, &result);
+  nk_program_t* prog = NULL;
+  if (err == NK_SUCCESS) {
+    ink_compile_options_t options = compile_options_of(&full->options, false, full->source_len);
+    err = program_of_result(result, enc, cache, &options, false, NULL, &prog);
+  }
+  nk_parse_result_free(result);
   *out = err == NK_SUCCESS ? ink_program_release_body(prog) : NULL;
   return err;
 }
@@ -814,37 +707,33 @@ static nk_error_t program_new(
   nk_program_t** out_program
 ) {
   set_error(out_error, NK_SUCCESS, 0, 0);
+  *out_program = NULL;
   nk_encoding_cache_t* own = encoding_cache == NULL ? nk_encoding_cache_new() : NULL;
   if (encoding_cache == NULL && own == NULL) {
-    *out_program = NULL;
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   nk_encoding_cache_t* cache = encoding_cache != NULL ? encoding_cache : own;
-  nk_error_t err = pattern->result != NULL ? program_of_result(
-                                               pattern->result,
-                                               pattern->source,
-                                               pattern->source_len,
-                                               pattern->source_enc,
-                                               &pattern->options,
-                                               enc,
-                                               cache,
-                                               fast_compile,
-                                               pattern->single_walk_untaken,
-                                               out_error,
-                                               out_program
-                                             )
-                                           : program_of_source(
-                                               pattern->source,
-                                               pattern->source_len,
-                                               pattern->source_enc,
-                                               &pattern->options,
-                                               enc,
-                                               cache,
-                                               fast_compile,
-                                               pattern->single_walk_untaken,
-                                               out_error,
-                                               out_program
-                                             );
+  nk_parse_result_t* parsed = NULL;
+  nk_error_t err = NK_SUCCESS;
+  if (pattern->result == NULL) {
+    err = nk_parse(
+      pattern->source,
+      pattern->source_len,
+      pattern->source_enc,
+      pattern->options.parser_options,
+      out_error,
+      &parsed
+    );
+  }
+  if (err == NK_SUCCESS) {
+    const nk_parse_result_t* result = parsed != NULL ? parsed : pattern->result;
+    ink_compile_options_t options = compile_options_of(&pattern->options, fast_compile, pattern->source_len);
+    err = program_of_result(result, enc, cache, &options, pattern->single_walk_untaken, out_error, out_program);
+    if (err == NK_SUCCESS) {
+      with_full_compile_source(*out_program, pattern);
+    }
+  }
+  nk_parse_result_free(parsed);
   nk_encoding_cache_free(own);
   return err;
 }

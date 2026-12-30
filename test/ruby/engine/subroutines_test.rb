@@ -18,7 +18,7 @@ module EngineSubroutinesTest
   end
 
   def test_reference_with_a_level_in_a_subroutine
-    padding = '(?:)' * Naraku::Compiler::Builder::MAX_NESTED_GROUP_NODES
+    padding = '(?:)' * Naraku::Compiler::FlatNodes::MAX_NESTED_GROUP_NODES
     ['\A(?<a>(?<b>x\g<b>?y)\k<b+0>\g<a>?)', "\\A(?<a>(?<b>#{padding}x\\g<b>?y)\\k<b+0>\\g<a>?)"].each do |source|
       [true, false].each do |optimize|
         match = new_regexp(source.b, ENC, optimize:).search('xyxyxyxy'.b, ENC)
@@ -33,7 +33,7 @@ NarakuImplementations.test_classes(EngineSubroutinesTest)
 class EngineSubroutineBuildTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
   IR = Naraku::Compiler::IR
-  MAX_NODES = Naraku::Compiler::Builder::MAX_NESTED_GROUP_NODES
+  MAX_NODES = Naraku::Compiler::FlatNodes::MAX_NESTED_GROUP_NODES
 
   # `c` has 6 nodes: the group, its concatenation, `c`, the repetition, the
   # call and `d`.

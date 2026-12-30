@@ -20,6 +20,7 @@ typedef struct {
 static const series_case_t CASES[] = {
   {"a*b|a", "", "a", 200, ""},
   {"a*b|a", "", "a", 100, "baaa"},
+  {"a*b|a", "", "a", 4096, "caaabaaa"},
   {"(?:a|a)*?b|a", "", "a", 200, ""},
   {"(?:a|a)*(?=b)|a", "", "a", 200, ""},
   {"b[a-z]*!|b", "", "ba", 100, ""},

@@ -6,8 +6,6 @@
 static ink_usize_array_t* ink_lengths_chain_to_match(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self);
 static void
 ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, ink_usize_array_t* chain);
-static ink_u8_array_t*
-ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code);
 static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self);
 static size_t ink_lengths_min_len(ink_lengths_t* self);
 static size_t ink_lengths_max_len(ink_lengths_t* self);
@@ -118,7 +116,7 @@ void ink_lengths_init(
 ) {
   self->ir = ir;
   self->enc = enc;
-  self->fold_lengths = (ink_lengths_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
+  self->fold_lengths = (ink_ir_folded_str_to_lengths_length_map_t){NULL, 0, 0, {NULL, 0}};
   ink_usize_array_t* chain = ink_lengths_chain_to_match(compiler, arena, self);
   if (chain != NULL) {
     ink_lengths_add_up(compiler, arena, self, chain);
@@ -192,7 +190,10 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
       return (ink_lengths_length_t){.min = size, .max = (ink_usize_optional_t){.present = true, .value = size}};
     }
     case INK_IR_OP_CHAR_SET:
-      return ink_lengths_char_length_of_set(self, self->ir->sets.items[op.as.char_set.set]);
+    {
+      ink_code_range_array_t* ranges_for_set = ink_ir_ranges_for_set(compiler, arena, self->ir, op.as.char_set.set);
+      return ink_lengths_char_length_of_set(self, ranges_for_set);
+    }
     case INK_IR_OP_ANY:
     case INK_IR_OP_ANY_BUT_NEWLINE:
       return (ink_lengths_length_t){
@@ -204,22 +205,14 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
     case INK_IR_OP_STR_FOLD:
     {
       ink_lengths_length_t cached = (ink_lengths_length_t){0};
-      ink_lengths_folded_str_t key =
-        (ink_lengths_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
+      ink_ir_folded_str_t key = (ink_ir_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
       uint64_t hash;
-      size_t index = ink_lengths_folded_str_to_lengths_length_map_find(&self->fold_lengths, key, &hash);
+      size_t index = ink_ir_folded_str_to_lengths_length_map_find(&self->fold_lengths, key, &hash);
       if (index < self->fold_lengths.len) {
         cached = self->fold_lengths.entries[index].value;
       } else {
         cached = ink_lengths_fold_length(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
-          compiler,
-          arena,
-          &self->fold_lengths,
-          key,
-          hash,
-          cached
-        );
+        ink_ir_folded_str_to_lengths_length_map_put_with_hash(compiler, arena, &self->fold_lengths, key, hash, cached);
       }
       return cached;
     }
@@ -295,6 +288,21 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   returned = options;
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+ink_u8_array_t* ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code) {
+  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
+  ink_u8_array_t* bytes = NULL;
+  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
+  nk_encode_t result = nk_scheme_encode(ink_lengths_scheme(self), code, bytes->items, cap);
+  bytes->len = result.written < cap ? result.written : cap;
+  ink_u8_array_t* value = NULL;
+  if (result.status == NK_ENCODE_OK) {
+    value = bytes;
+  } else {
+    value = ink_u8_array_new(compiler, arena);
+  }
+  return value;
 }
 
 /**
@@ -388,22 +396,6 @@ ink_lengths_add_up(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* 
   self->end_anchor = ink_lengths_end_anchor_of(rank);
   self->required_blocks = chain;
   self->reach = reach;
-}
-
-static ink_u8_array_t*
-ink_lengths_encode(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint32_t code) {
-  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
-  ink_u8_array_t* bytes = NULL;
-  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
-  nk_encode_t result = nk_scheme_encode(ink_lengths_scheme(self), code, bytes->items, cap);
-  bytes->len = result.written < cap ? result.written : cap;
-  ink_u8_array_t* value = NULL;
-  if (result.status == NK_ENCODE_OK) {
-    value = bytes;
-  } else {
-    value = ink_u8_array_new(compiler, arena);
-  }
-  return value;
 }
 
 static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self) {
@@ -839,7 +831,7 @@ static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, 
     };
   }
   uint32_t last = ranges->items[ranges->len - 1].last;
-  if ((nk_scheme_info(ink_lengths_scheme(self))->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && last <= 0x7F) {
+  if (ink_first_bytes_ascii_compatible(self->enc) && last <= 0x7F) {
     return (ink_lengths_length_t){.min = 1, .max = (ink_usize_optional_t){.present = true, .value = 1}};
   }
   if (ink_lengths_scheme(self) == NK_SCHEME_UTF_8) {

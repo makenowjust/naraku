@@ -81,29 +81,6 @@ uint32_t ink_insn_operand(const ink_insn_t* insn, size_t i) {
   return ink_insn_slot(insn, (ink_insn_slot_t)insn_infos[op].slots[i]);
 }
 
-static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
-  "code",
-  "set",
-  "split",
-  "begin_line",
-  "end_line",
-  "begin_string",
-  "end_string",
-  "end_string_loose",
-  "end_previous_match",
-  "word_boundary",
-  "not_word_boundary",
-  "peek",
-  "save",
-  "match",
-  "fail",
-};
-
-const char* ink_nfa_op_name(size_t op) {
-  op &= INK_NFA_OP_MASK;
-  return op < INK_NFA_OP_COUNT ? nfa_op_names[op] : NULL;
-}
-
 // ============================================================================
 //
 // The verifier
@@ -515,6 +492,32 @@ struct ink_scheme_bytes {
 };
 typedef ink_scheme_bytes_t scheme_bytes_t;
 
+// Forward searches use the last occurrence of each byte, backward searches the first.
+static void set_prefilter_shifts(uint16_t* shift, const uint8_t* sets, size_t n) {
+  uint16_t* back_shift = shift + 256;
+  uint16_t absent = (uint16_t)(n + 1);
+  for (size_t b = 0; b < 256; b++) {
+    shift[b] = back_shift[b] = absent;
+  }
+  for (size_t i = 0; i < n; i++) {
+    for (size_t k = 0; k < 32; k++) {
+      uint8_t bits = sets[32 * i + k];
+      if (bits == 0) {
+        continue;
+      }
+      for (size_t bit = 0; bit < 8; bit++) {
+        if ((bits >> bit) & 1) {
+          size_t b = 8 * k + bit;
+          shift[b] = (uint16_t)(n - i);
+          if (back_shift[b] == absent) {
+            back_shift[b] = (uint16_t)(i + 1);
+          }
+        }
+      }
+    }
+  }
+}
+
 // `entries` is NULL if the table is `scheme->entries`, and may be the bytes of
 // the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, const scheme_bytes_t* scheme) {
@@ -579,21 +582,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;
-    uint16_t* shift = prog->prefilter_needle.shift;
-    uint16_t* back_shift = shift + 256;
-    for (size_t b = 0; b < 256; b++) {
-      shift[b] = (uint16_t)(n + 1);
-      back_shift[b] = (uint16_t)(n + 1);
-      for (size_t i = 0; i < n; i++) {
-        if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
-          shift[b] = (uint16_t)(n - i);
-        }
-        size_t j = n - 1 - i;
-        if ((sets[32 * j + (b >> 3)] >> (b & 7)) & 1) {
-          back_shift[b] = (uint16_t)(j + 1);
-        }
-      }
-    }
+    set_prefilter_shifts(prog->prefilter_needle.shift, sets, n);
     prog->prefilter_pair_mask[0] = 0;
     prog->prefilter_pair_mask[1] = 0;
     if (pf->offset < n) {
@@ -619,7 +608,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries, con
 // A memo location is in at most one instruction.
 static bool program_valid(const ink_program_body_t* prog, uint64_t* starts, uint64_t* memos) {
   // A label and a memo location are in 24 bits.
-  if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
+  if (prog->num_insns == 0 || prog->num_insns > INK_MAX_PARTS || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
   }
   for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
@@ -1124,11 +1113,37 @@ static size_t body_size(const ink_program_body_t* body) {
   return body->size + (body->absences_data != NULL ? body_size(body->absences_data) : 0);
 }
 
-static void copy_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
+static void copy_sets(ink_program_body_t* prog, const ink_code_set_t* sets, uint32_t* ranges) {
+  for (size_t i = 0; i < prog->num_sets; i++) {
+    const ink_code_set_t* set = &sets[i];
+    bool shared = all_codes_set(set);
+    if (!shared && set->num_ranges > 0) {
+      memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
+    }
+    ink_program_body_put_set(prog, i, set->num_ranges, shared, &ranges);
+  }
+}
+
+static void copy_nfa_states(ink_nfa_t* to, const ink_nfa_t* from) {
   if (from->num_states > 0) {
     memcpy((ink_nfa_state_t*)(uintptr_t)to->states, from->states, from->num_states * sizeof(ink_nfa_state_t));
   }
   to->num_states = from->num_states;
+}
+
+void ink_program_body_put_nfa(ink_nfa_t* to, const ink_nfa_t* from) {
+  copy_nfa_states(to, from);
+  to->start = from->start;
+  to->unanchored_start = from->unanchored_start;
+}
+
+void ink_program_body_put_alphabet(ink_alphabet_t* to, const ink_alphabet_t* from) {
+  const uint32_t* ranges = to->ranges;
+  if (from->num_ranges > 0) {
+    memcpy((uint32_t*)(uintptr_t)ranges, from->ranges, 2 * from->num_ranges * sizeof(uint32_t));
+  }
+  *to = *from;
+  to->ranges = ranges;
 }
 
 // The program of the automata of the absence operators has the sets and the
@@ -1166,14 +1181,12 @@ nk_error_t ink_program_body_absences(
     counts.num_ranges += all_codes_set(&prog->sets[i]) ? 0 : prog->sets[i].num_ranges;
   }
   ink_program_body_layout_t layout;
-  if (!ink_program_body_layout(prog->enc, &counts, &layout)) {
-    return NK_ERR_INVALID_PROGRAM;
+  ink_program_body_t* sub;
+  nk_error_t err = ink_program_body_alloc(prog->enc, &counts, &layout, &sub);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  uint8_t* block = NARAKU_XMALLOC(layout.size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  ink_program_body_t* sub = ink_program_body_init(block, prog->enc, &layout);
+  uint8_t* block = (uint8_t*)sub;
   sub->num_captures = prog->num_captures;
   sub->insns[0] = (ink_insn_t){.words = {INK_OP_FAIL, 0}};
   if (prog->num_strs > 0) {
@@ -1183,23 +1196,11 @@ nk_error_t ink_program_body_absences(
     memcpy(block + layout.bytes_at, prog->str_bytes, counts.num_bytes);
   }
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
-  for (size_t i = 0; i < prog->num_sets; i++) {
-    const ink_code_set_t* set = &prog->sets[i];
-    bool shared = all_codes_set(set);
-    if (!shared && set->num_ranges > 0) {
-      memcpy(ranges, set->ranges, 2 * set->num_ranges * sizeof(uint32_t));
-    }
-    ink_program_body_put_set(sub, i, set->num_ranges, shared, &ranges);
-  }
-  copy_nfa(&sub->nfa, nfa);
-  copy_nfa(&sub->reverse_nfa, reverse_nfa);
-  if (alphabet->num_ranges > 0) {
-    memcpy((uint32_t*)(uintptr_t)sub->alphabet.ranges, alphabet->ranges, 2 * alphabet->num_ranges * sizeof(uint32_t));
-  }
-  const uint32_t* alphabet_ranges = sub->alphabet.ranges;
-  sub->alphabet = *alphabet;
-  sub->alphabet.ranges = alphabet_ranges;
-  nk_error_t err = ink_program_body_finish(sub, &layout, compiled, 0);
+  copy_sets(sub, prog->sets, ranges);
+  copy_nfa_states(&sub->nfa, nfa);
+  copy_nfa_states(&sub->reverse_nfa, reverse_nfa);
+  ink_program_body_put_alphabet(&sub->alphabet, alphabet);
+  err = ink_program_body_finish(sub, &layout, compiled, 0);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1225,7 +1226,6 @@ bool ink_program_body_layout(
   ink_program_body_layout_t* out
 ) {
   const ink_program_body_counts_t* c = counts;
-  out->counts = *counts;
   size_t size =
     offsetof(ink_program_body_t, ascii_classes) + (c->num_alphabet_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
   const scheme_bytes_t* scheme = shared_scheme_bytes(enc->scheme);
@@ -1288,9 +1288,12 @@ bool ink_program_body_layout(
   return true;
 }
 
-ink_program_body_t*
-ink_program_body_init(uint8_t* block, const nk_encoding_t* enc, const ink_program_body_layout_t* layout) {
-  const ink_program_body_counts_t* c = &layout->counts;
+ink_program_body_t* ink_program_body_init(
+  uint8_t* block,
+  const nk_encoding_t* enc,
+  const ink_program_body_counts_t* c,
+  const ink_program_body_layout_t* layout
+) {
   ink_program_body_t* prog = (ink_program_body_t*)(void*)block;
   prog->enc = enc;
   prog->scheme_flags = nk_scheme_info(enc->scheme)->flags;
@@ -1379,13 +1382,7 @@ static bool ends_at_end(const ink_nfa_t* nfa) {
 }
 
 static bool peek_has_both_ways(const ink_program_body_t* prog, uint32_t peek) {
-  const uint8_t* table = ink_str_bytes(prog, peek);
-  for (size_t i = 0; i < INK_PEEK_SIZE; i++) {
-    if (table[i] == 3) {
-      return true;
-    }
-  }
-  return false;
+  return memchr(ink_str_bytes(prog, peek), 3, INK_PEEK_SIZE) != NULL;
 }
 
 static ink_loop_scan_t loop_scan_of(const ink_program_body_t* prog, const ink_insn_t* insn) {
@@ -1430,71 +1427,57 @@ static bool unfailing_from(const ink_program_body_t* prog, size_t pc) {
   return false;
 }
 
-static bool one_pass_of(const ink_program_body_t* prog) {
-  if (prog->absences_data != NULL || prog->has_levels) {
-    return false;
-  }
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    const ink_insn_t* insn = &prog->insns[pc];
-    switch (ink_insn_op(insn)) {
-      case INK_OP_MATCH:
-      case INK_OP_FAIL:
-      case INK_OP_MEMO:
-      case INK_OP_STR:
-      case INK_OP_SET:
-      case INK_OP_ANY:
-      case INK_OP_ANY_BUT_NEWLINE:
-      case INK_OP_STR_FOLD:
-      case INK_OP_BEGIN_LINE:
-      case INK_OP_END_LINE:
-      case INK_OP_BEGIN_STRING:
-      case INK_OP_END_STRING:
-      case INK_OP_END_STRING_LOOSE:
-      case INK_OP_END_PREVIOUS_MATCH:
-      case INK_OP_WORD_BOUNDARY:
-      case INK_OP_NOT_WORD_BOUNDARY:
-      case INK_OP_CAPTURE_BEGIN:
-      case INK_OP_CAPTURE_END:
-      case INK_OP_PEEK:
-        break;
+static void prepare_instructions(ink_program_body_t* prog) {
+  bool one_pass = prog->absences_data == NULL;
+  bool loops_end_at_match = true;
+  bool has_levels = false;
+  bool reads_begin = false;
+  for (size_t pc = 0; pc < prog->num_insns;) {
+    ink_insn_t* insn = &prog->insns[pc];
+    uint32_t op = ink_insn_op(insn);
+    size_t next = pc + insn_infos[op].units;
+    reads_begin |= op == INK_OP_END_PREVIOUS_MATCH;
+    switch (op) {
+#define SIMPLE(NAME)  \
+  case INK_OP_##NAME: \
+    break;
+#define SKIP(NAME)
+      INK_ONE_PASS_INSNS(SIMPLE, SKIP, SKIP)
+#undef SKIP
+#undef SIMPLE
       case INK_OP_JUMP:
         // A jump back would loop without the memo table to stop it.
-        if (ink_insn_slot(insn, INK_ARG_JUMP_TARGET) <= pc) {
-          return false;
-        }
+        one_pass &= ink_insn_slot(insn, INK_ARG_JUMP_TARGET) > pc;
         break;
       case INK_OP_LOOP_SET:
-        if (
-          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK)) &&
-          !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
-        ) {
-          return false;
+        insn[1].words[1] = (uint32_t)loop_scan_of(prog, insn);
+        if (one_pass && !unfailing_from(prog, next)) {
+          loops_end_at_match = false;
+          one_pass = !peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_LOOP_SET_PEEK));
         }
         break;
       case INK_OP_SPLIT_PEEK:
-        if (
-          ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_TARGET) <= pc ||
-          peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_PEEK))
-        ) {
-          return false;
-        }
+        one_pass = one_pass && ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_TARGET) > pc &&
+                   !peek_has_both_ways(prog, ink_insn_slot(insn, INK_ARG_SPLIT_PEEK_PEEK));
+        break;
+      case INK_OP_BACK_REF_LEVEL:
+      case INK_OP_BACK_REF_LEVEL_BACK:
+      case INK_OP_BACK_REF_LEVEL_FOLD:
+      case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
+      case INK_OP_JUMP_IF_SET_LEVEL:
+        has_levels = true;
+        one_pass = false;
         break;
       default:
-        return false;
+        one_pass = false;
+        break;
     }
+    pc = next;
   }
-  return true;
-}
-
-static bool loops_end_at_match(const ink_program_body_t* prog) {
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    if (
-      ink_insn_op(&prog->insns[pc]) == INK_OP_LOOP_SET && !unfailing_from(prog, pc + insn_infos[INK_OP_LOOP_SET].units)
-    ) {
-      return false;
-    }
-  }
-  return true;
+  prog->reads_begin = reads_begin;
+  prog->has_levels = has_levels;
+  prog->one_pass = one_pass;
+  prog->one_pass_exists = one_pass && loops_end_at_match;
 }
 
 // Whether the matching by the body is linear and would be no faster by a full compile.
@@ -1561,45 +1544,21 @@ nk_error_t ink_program_body_finish(
   bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   uint32_t dot_star = prog->prefilter.flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE);
   prog->auto_dfa_match = dfa && ink_dfa_finds_begin(prog) && (dot_star & INK_PREFILTER_ONCE) == 0;
-  prog->has_levels = false;
-  prog->reads_begin = false;
-  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
-    switch (ink_insn_op(&prog->insns[pc])) {
-      case INK_OP_BACK_REF_LEVEL:
-      case INK_OP_BACK_REF_LEVEL_BACK:
-      case INK_OP_BACK_REF_LEVEL_FOLD:
-      case INK_OP_BACK_REF_LEVEL_FOLD_BACK:
-      case INK_OP_JUMP_IF_SET_LEVEL:
-        prog->has_levels = true;
-        break;
-      case INK_OP_END_PREVIOUS_MATCH:
-        prog->reads_begin = true;
-        break;
-      case INK_OP_LOOP_SET:
-        prog->insns[pc + 1].words[1] = (uint32_t)loop_scan_of(prog, &prog->insns[pc]);
-        break;
-      default:
-        break;
-    }
-  }
-  prog->one_pass = one_pass_of(prog);
-  prog->one_pass_exists = prog->one_pass && loops_end_at_match(prog);
+  prepare_instructions(prog);
   prog->auto_dfa_match_at = dfa && !prog->nfa_saves && !prog->one_pass;
   const ink_prefilter_t* pf = &prog->prefilter;
-  bool literal = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
-                 ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                 prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
-                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
-                 pf->max_distance == 0 && pf->flags == 0 && prog->try_next == INK_TRY_NEXT_PREFILTER;
-  bool set_char = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
-                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                  prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0 &&
+  bool simple = prog->num_captures == 0 && prog->absences_data == NULL;
+  bool exact = simple && pf->min_distance == 0 && pf->max_distance == 0;
+  bool single = simple && ink_single_instruction(prog);
+  bool literal = single && exact && ink_insn_op(&prog->insns[0]) == INK_OP_STR && pf->kind == INK_PREFILTER_LITERAL &&
+                 pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->flags == 0 &&
+                 prog->try_next == INK_TRY_NEXT_PREFILTER;
+  bool set_char = single && exact && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
                   needle_is_ascii_set(prog, &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)]);
   prog->literal_run = false;
   if (
-    prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
-    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH &&
-    prog->num_captures == 0 && prog->absences_data == NULL && pf->min_distance == 0 && pf->max_distance == 0
+    exact && prog->num_insns == 4 && ink_insn_op(&prog->insns[0]) == INK_OP_SET &&
+    ink_insn_op(&prog->insns[1]) == INK_OP_LOOP_SET && ink_insn_op(&prog->insns[3]) == INK_OP_MATCH
   ) {
     const ink_code_set_t* first = &prog->sets[ink_insn_slot(&prog->insns[0], INK_ARG_SET_SET)];
     const ink_code_set_t* loop = &prog->sets[ink_insn_slot(&prog->insns[1], INK_ARG_LOOP_SET_SET)];
@@ -1607,10 +1566,8 @@ nk_error_t ink_program_body_finish(
                         needle_is_ascii_set(prog, first);
     set_char = set_char || prog->literal_run;
   }
-  bool grapheme = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
-                  ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                  prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
-                  pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->try_next == INK_TRY_NEXT_TABLE;
+  bool grapheme = single && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER && pf->kind == INK_PREFILTER_NONE &&
+                  pf->flags == 0 && pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->try_next == INK_TRY_NEXT_TABLE;
   bool reads_back = dfa && backward && prog->try_next != INK_TRY_NEXT_SKIP;
   bool from_end = reads_back && pf->kind != INK_PREFILTER_BEGIN_STRING &&
                   pf->kind != INK_PREFILTER_END_PREVIOUS_MATCH && pf->max_to_end == INK_PREFILTER_NO_BOUND &&
@@ -1701,15 +1658,12 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
                              desc->prefilter.head
                            );
   ink_program_body_layout_t layout;
-  if (!ink_program_body_layout(enc, &counts, &layout)) {
-    return NK_ERR_INVALID_PROGRAM;
+  ink_program_body_t* prog;
+  nk_error_t err = ink_program_body_alloc(enc, &counts, &layout, &prog);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-
-  uint8_t* block = NARAKU_XMALLOC(layout.size);
-  if (block == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  ink_program_body_t* prog = ink_program_body_init(block, enc, &layout);
+  uint8_t* block = (uint8_t*)prog;
   prog->num_atomics = desc->num_atomics;
   prog->num_looks = desc->num_looks;
   prog->num_captures = desc->num_captures;
@@ -1759,14 +1713,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   ink_program_body_put_folds(prog, &layout, &kept_folds);
   uint32_t* ranges = (uint32_t*)(void*)(block + layout.ranges_at);
-  for (size_t i = 0; i < desc->num_sets; i++) {
-    size_t n = desc->sets[i].num_ranges;
-    bool shared = all_codes_set(&desc->sets[i]);
-    if (!shared && n > 0) {
-      memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
-    }
-    ink_program_body_put_set(prog, i, n, shared, &ranges);
-  }
+  copy_sets(prog, desc->sets, ranges);
   if (desc->num_repeats > 0) {
     memcpy(prog->repeats, desc->repeats, desc->num_repeats * sizeof(ink_repeat_t));
   }
@@ -1779,20 +1726,11 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < desc->num_shortest_matches; i++) {
     prog->absences[i] = desc->absences != NULL ? desc->absences[i] : (ink_absence_t){.flags = 0};
   }
-  copy_nfa(&prog->nfa, &desc->nfa);
-  prog->nfa.start = desc->nfa.start;
-  prog->nfa.unanchored_start = desc->nfa.unanchored_start;
-  copy_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
-  prog->reverse_nfa.start = desc->reverse_nfa.start;
-  prog->reverse_nfa.unanchored_start = desc->reverse_nfa.unanchored_start;
-  uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + layout.alphabet_at);
-  if (desc->alphabet.num_ranges > 0) {
-    memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));
-  }
-  prog->alphabet = desc->alphabet;
-  prog->alphabet.ranges = alphabet_ranges;
+  ink_program_body_put_nfa(&prog->nfa, &desc->nfa);
+  ink_program_body_put_nfa(&prog->reverse_nfa, &desc->reverse_nfa);
+  ink_program_body_put_alphabet(&prog->alphabet, &desc->alphabet);
 
-  nk_error_t err = ink_program_body_absences(
+  err = ink_program_body_absences(
     prog,
     &desc->absences_nfa,
     &desc->absences_reverse_nfa,

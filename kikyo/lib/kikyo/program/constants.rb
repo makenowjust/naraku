@@ -71,7 +71,7 @@ module Kikyo
           key = nil
           if type.is_a?(Types::Map)
             key = type.key
-            unless key.is_a?(Types::Enum) && !key.extern && value.is_a?(Hash) && value.size == key.symbols.size && key.symbols.all? { value.key?(it) }
+            unless key.is_a?(Types::Enum) && value.is_a?(Hash) && value.size == key.symbols.size && key.symbols.all? { value.key?(it) }
               raise Error.at(file.path, node, 'a static hash needs exactly the keys of its symbol enum')
             end
 

@@ -25,6 +25,13 @@ typedef struct {
   nk_error_t err;
 } ink_prefilter_cursor_t;
 
+// A direct scan only needs the interrupt budget and its result.
+static inline void ink_scan_init(ink_prefilter_cursor_t* cur, ink_interrupt_state_t* interrupt) {
+  cur->interrupt = interrupt;
+  cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
+  cur->err = NK_SUCCESS;
+}
+
 static inline size_t ink_scan_end(const ink_prefilter_cursor_t* cur, size_t at, size_t end) {
   return end - at > cur->scan_left ? at + cur->scan_left : end;
 }
@@ -551,9 +558,7 @@ static inline bool ink_prefilter_begin(
   ink_prefilter_cursor_t* cur
 ) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  cur->interrupt = interrupt;
-  cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
-  cur->err = NK_SUCCESS;
+  ink_scan_init(cur, interrupt);
   if (len < pf->min_len) {
     return false;
   }

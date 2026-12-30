@@ -64,6 +64,11 @@ module Generators
         out.puts "#{line}#{' \\' if i < EngineInsns::INSNS.size - 1}"
       end
       out.puts
+      out.puts '#define INK_ONE_PASS_INSNS(SIMPLE, CHECKED, UNSUPPORTED) \\'
+      EngineInsns::INSNS.each_with_index do |insn, i|
+        out.puts "  #{insn.one_pass.upcase}(#{macro_name(insn)})#{' \\' if i < EngineInsns::INSNS.size - 1}"
+      end
+      out.puts
       out.puts '#endif  // NARAKU_INTERNAL_ENGINE_INSNS_H'
     end
 

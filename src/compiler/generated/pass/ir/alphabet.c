@@ -27,7 +27,7 @@ static inline int ink_alphabet_of_block(const uint32_t* left, const uint32_t* ri
 static inline bool ink_alphabet_of_block_2(const uint32_t* element, const void* context) {
   (void)context;
   uint32_t item = *element;
-  return item > INK_ALPHABET_NEWLINE;
+  return item > INK_NEWLINE;
 }
 
 /**
@@ -64,7 +64,8 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_code_range_array_array_t* builtin_sets = ink_code_range_array_array_new(compiler, scratch);
   ink_u32_array_t* keys = ink_u32_array_new(compiler, scratch);
   ink_u32_array_t* codes = ink_u32_array_new(compiler, scratch);
-  ink_bool_array_t* seen_sets = ink_bool_array_new_filled(compiler, scratch, ir->sets.len, false);
+  ink_char_set_table_t* char_sets = ink_ir_char_sets(compiler, arena, ir);
+  ink_bool_array_t* seen_sets = ink_bool_array_new_filled(compiler, scratch, ink_char_set_table_size(char_sets), false);
   ink_bool_array_t* seen_peeks = ink_bool_array_new_filled(compiler, scratch, ir->strs.len, false);
   bool lines = false;
   bool loose = false;
@@ -83,12 +84,15 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
           continue;
         }
         seen_sets->items[arg] = true;
-        uint64_t key = ink_ir_builtin_key(ir, arg);
+        ink_char_set_table_t* char_sets_2 = ink_ir_char_sets(compiler, arena, ir);
+        uint64_t key = ink_char_set_table_builtin_key(char_sets_2, arg);
         if (key == UINT64_MAX) {
-          ink_code_range_array_array_push(compiler, scratch, sets, ir->sets.items[arg]);
+          ink_char_set_table_t* char_sets_3 = ink_ir_char_sets(compiler, arena, ir);
+          ink_code_range_array_array_push(compiler, scratch, sets, ink_char_set_table_at(char_sets_3, arg));
         } else if (!ink_u32_array_include(keys, (uint32_t)key)) {
           ink_u32_array_push(compiler, scratch, keys, (uint32_t)key);
-          ink_code_range_array_array_push(compiler, scratch, builtin_sets, ir->sets.items[arg]);
+          ink_char_set_table_t* char_sets_4 = ink_ir_char_sets(compiler, arena, ir);
+          ink_code_range_array_array_push(compiler, scratch, builtin_sets, ink_char_set_table_at(char_sets_4, arg));
         }
         break;
       }
@@ -118,12 +122,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
     ink_code_range_array_t* array = NULL;
     array = ink_code_range_array_new(compiler, arena);
     ink_code_range_array_reserve(compiler, arena, array, 2);
-    ink_code_range_array_push(
-      compiler,
-      arena,
-      array,
-      (nk_code_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
-    );
+    ink_code_range_array_push(compiler, arena, array, (nk_code_range_t){.first = INK_NEWLINE, .last = INK_NEWLINE});
     ink_code_range_array_array_push(compiler, scratch, sets, array);
   }
   if (keys->len > INK_ALPHABET_MAX_BUILTINS) {
@@ -136,11 +135,11 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
   ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);
-  uint32_t limit = 0;
+  uint16_t limit = 0;
   if (loose) {
-    limit = INK_ALPHABET_MAX_CLASSES - 3;
+    limit = INK_MAX_CLASSES - 3;
   } else {
-    limit = INK_ALPHABET_MAX_CLASSES - 2;
+    limit = INK_MAX_CLASSES - 2;
   }
   ink_u32_array_t* intervals = ink_u32_array_new(compiler, scratch);
   if (keys->len == 0) {
@@ -797,7 +796,7 @@ ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena
     }
     code = (uint32_t)upcoming;
   }
-  if (classes->len > INK_ALPHABET_MAX_CLASSES - 2) {
+  if (classes->len > INK_MAX_CLASSES - 2) {
     ink_u32_array_t* array = NULL;
     array = ink_u32_array_new(compiler, arena);
     ink_u32_array_reserve(compiler, arena, array, 2);

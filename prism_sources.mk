@@ -63,6 +63,11 @@ NARAKU_PRISM_BUILD_SOURCES = \
 	src/syntax/parse_light.c \
 	src/syntax/fragments.c \
 	src/syntax/lex.c \
+	src/syntax/lex_char_class.c \
+	src/syntax/lex_cursor.c \
+	src/syntax/lex_escape.c \
+	src/syntax/lex_group.c \
+	src/syntax/lex_switch.c \
 	src/syntax/parser_state.c \
 	src/syntax/captures.c \
 	src/syntax/pbuf.c \
@@ -84,6 +89,11 @@ NARAKU_PRISM_MINIMAL_BUILD_SOURCES = \
 	src/syntax/parse_light.c \
 	src/syntax/fragments.c \
 	src/syntax/lex.c \
+	src/syntax/lex_char_class.c \
+	src/syntax/lex_cursor.c \
+	src/syntax/lex_escape.c \
+	src/syntax/lex_group.c \
+	src/syntax/lex_switch.c \
 	src/syntax/parser_state.c \
 	src/syntax/captures.c \
 	src/syntax/pbuf.c \

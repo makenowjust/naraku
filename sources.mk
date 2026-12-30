@@ -69,6 +69,11 @@ NARAKU_LIGHT_PARSER_SOURCES = \
 	src/syntax/captures.c \
 	src/syntax/fragments.c \
 	src/syntax/lex.c \
+	src/syntax/lex_char_class.c \
+	src/syntax/lex_cursor.c \
+	src/syntax/lex_escape.c \
+	src/syntax/lex_group.c \
+	src/syntax/lex_switch.c \
 	src/syntax/parse_light.c \
 	src/syntax/parser_state.c \
 	src/syntax/pbuf.c
@@ -128,6 +133,7 @@ NARAKU_PRISM_SOURCES = \
 NARAKU_ENGINE_SOURCES = \
 	src/engine/bytes.c \
 	src/engine/dfa.c \
+	src/engine/dfa_utf_8.c \
 	src/engine/match.c \
 	src/engine/match_find.c \
 	src/engine/memo.c \
@@ -136,7 +142,8 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/program.c \
 	src/engine/program_cache.c \
 	src/engine/vm.c \
-	src/engine/vm_find.c
+	src/engine/vm_find.c \
+	src/engine/vm_one_pass.c
 
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/compiler.c \

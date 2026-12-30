@@ -17,6 +17,16 @@ class KaguraRecursionAtSamePositionTest < Minitest::Test
     assert_equal message, error.message.lines.first.chomp, pattern
   end
 
+  def test_recursion_error_keeps_parse_details
+    pattern = '(*max_parse_depth=7)](a?\g<1>)'.b
+    parsed = Naraku.parse(pattern, UTF_8)
+    error = assert_raises(Naraku::ParseError) { Kagura::Regexp.new(pattern, UTF_8) }
+    assert_equal Naraku::ErrorCode::RECURSION_AT_SAME_POSITION, error.code
+    assert_equal parsed.warnings, error.warnings
+    assert_equal parsed.execution_settings, error.execution_settings
+    assert_equal parsed.limits, error.limits
+  end
+
   def test_absence_read_in_its_direction
     assert_search [[0, 2], [0, 2]], '(?<a>x\g<a>|y)(?~\g<a>)', 'xy'
     assert_compile_error "#{MESSAGE} (at span 6...11)", '(?<a>x\g<a>|y)(?<=(?~\g<a>))'

@@ -194,17 +194,13 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_parse_stack_size = limit;
   options.stack_base = stack_base;
-  ink_parser_t parser;
-  nk_error_t err =
-    ink_parser_init((const uint8_t*)pattern, strlen(pattern), &nk_encoding_utf_8, NK_SCHEME_UTF_8, options, &parser);
-  if (err == NK_SUCCESS) {
-    if (light) {
-      err = ink_parse_light(&parser);
-    } else {
-      err = ink_parser_parse(&parser);
-    }
+  const uint8_t* bytes = (const uint8_t*)pattern;
+  if (light) {
+    return nk_parse_light(bytes, strlen(pattern), &nk_encoding_utf_8, options, false, false, NULL).error;
   }
-  ink_parser_free(&parser);
+  nk_parse_result_t* result = NULL;
+  nk_error_t err = nk_parse(bytes, strlen(pattern), &nk_encoding_utf_8, options, NULL, &result);
+  nk_parse_result_free(result);
   return err;
 }
 

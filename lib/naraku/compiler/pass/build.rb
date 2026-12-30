@@ -10,32 +10,6 @@ module Naraku
       #   # @kikyo fields: group dir
       #   type subroutine = [u32, direction]
 
-      Build = Data.define(
-        :node #: usize
-      )
-
-      ReadSet = Data.define(
-        :ranges #: Array[C::code_range]
-      )
-
-      ReadStr = Data.define(
-        :bytes #: String
-      )
-
-      ReadNothing = Data.define
-
-      ReadFolded = Data.define(
-        :ranges, #: Array[C::code_range]
-        :rest, #: Array[u32]
-        :node #: usize
-      )
-
-      ReadTrie = Data.define(
-        :trie, #: usize
-        :bytes, #: String
-        :shorter_first #: bool
-      )
-
       BeginBranch = Data.define(
         :entries #: Array[usize]
       )
@@ -71,14 +45,6 @@ module Naraku
         :dir #: direction
       )
 
-      RepeatRest = Data.define(
-        :node, #: usize
-        :min, #: u32
-        :max, #: u32?
-        :greedy, #: bool
-        :unrolled #: bool
-      )
-
       OptionalIteration = Data.define(
         :exit, #: usize
         :greedy #: bool
@@ -90,30 +56,23 @@ module Naraku
       )
 
       # @rbs!
-      #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | BeginBranch | EndChoice | AddOp
-      #             | Terminate | TerminateAt | GoOn | LeaveRegion | RestoreDir | RepeatRest | OptionalIteration
+      #   type task = TreeReads::Branch | BeginBranch | EndChoice | AddOp
+      #             | Terminate | TerminateAt | GoOn | LeaveRegion | RestoreDir | TreeReads::RepeatRest | OptionalIteration
       #             | AfterAbsence
 
-      # A group this small in a subroutine is read in place, not called, as a
-      # call takes a frame on the stack.
-      MAX_NESTED_GROUP_NODES = 16 #: usize
-
       # @rbs @nodes: Array[Runtime::flat_node_t]
-      # @rbs @exprs: Array[Runtime::flat_class_expr_t]
       # @rbs @groups: Array[usize]
-      # @rbs @enc: C::Encoding
       # @rbs @optimize: bool
-      # @rbs @names: Names
-      # @rbs @folds: CaseFolds
       # @rbs @char_sets: CharSets
       # @rbs @nullable: Nullable
       # @rbs @rewrites: TreeRewrites
       # @rbs @inlined: Array[bool]
-      # @rbs @called: Array[bool]
+      # @rbs @nested_calls: Array[bool]
       # @rbs @in_subroutine: bool
       # @rbs @class_set_singles: Array[Array[C::code_range]]
       # @rbs @class_set_sequences: Array[Array[Array[u32]]]
       # @rbs @ir: IR
+      # @rbs @set_table: CharSetTable
       # @rbs @region: u32?
       # @rbs @dir: direction
       # @rbs @block: usize
@@ -128,21 +87,18 @@ module Naraku
       #   Array[bool] inlined, usize pattern_length) -> void
       def initialize(nodes, exprs, groups, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined, pattern_length) # rubocop:disable Metrics/ParameterLists
         @nodes = nodes
-        @exprs = exprs
         @groups = groups
-        @enc = enc
         @optimize = optimize
-        @names = names
-        @folds = folds
         @char_sets = char_sets
         @nullable = nullable
         @rewrites = rewrites
         @inlined = inlined
-        @called = Array.new(groups.size, false)
+        @nested_calls = Array.new(groups.size, false)
         @in_subroutine = false
         @class_set_singles = Array.new(nodes.size, [])
         @class_set_sequences = Array.new(nodes.size, [])
         @ir = IR.new(pattern_length)
+        @set_table = @ir.char_sets
         @region = nil
         @dir = :forward
         @block = 0
@@ -157,17 +113,17 @@ module Naraku
       #
       #: (u32 num_captures) -> IR
       def build_pattern(num_captures)
-        find_called_groups
-        collect_class_sets
+        FlatNodes.mark_nested_calls(@nodes, @groups, @inlined, @nested_calls)
+        @char_sets.collect_class_sets(@class_set_singles, @class_set_sequences)
         @ir.num_captures = num_captures
         entry = @ir.new_block
         enter_region(IR::PatternRegion.new, entry)
         @block = entry
-        @tasks << Build.new(0)
+        @tasks << TreeReads.build(0)
         run
         @ir.terminate(@block, IR::Match.new)
         build_subroutines
-        @char_sets.builtins.each { |key, ranges| @ir.note_builtin(ranges, key) }
+        @char_sets.builtins.each { |key, ranges| @set_table.note_builtin(ranges, key) }
         @ir
       end
 
@@ -175,28 +131,6 @@ module Naraku
 
       #: (u32 num) -> usize
       def call_target(num) = num.zero? ? 0 : @groups[num]
-
-      # None when the groups are read at a level, as a call of a nested group
-      # would read it one depth deeper.
-      #
-      #: () -> void
-      def find_called_groups
-        return if FlatNodes.reads_levels?(@nodes)
-
-        @nodes.each_with_index { |node, i| @called[node[:capture_num]] = true if node[:type] == C::NODE_TYPE_CALL && !@inlined[i] }
-      end
-
-      #: () -> void
-      def collect_class_sets
-        @nodes.each_with_index do |node, i|
-          type = node[:type]
-          next unless node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_CLASS_SETS) && (type == C::NODE_TYPE_CHAR_CLASS || type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
-
-          set = ClassSet.of_node(@nodes, @exprs, i, @names, @char_sets, @folds)
-          @class_set_singles[i] = set.singles
-          @class_set_sequences[i] = set.sequences
-        end
-      end
 
       #: () -> void
       def run
@@ -207,15 +141,19 @@ module Naraku
       #: (task task) -> void
       def step(task)
         case task
-        when Build then build(task.node)
-        when ReadSet then read_set(task.ranges)
-        when ReadStr then read_str(task.bytes)
-        when ReadNothing
-          # The empty string is read where the matching is.
-        when ReadFolded
-          read_set(task.ranges)
-          read_fold_str(task.rest, task.node)
-        when ReadTrie then read_trie(task.trie, task.bytes, task.shorter_first)
+        when TreeReads::Branch
+          way = task.way
+          case way
+          when TreeReads::Build then build(way.node)
+          when TreeReads::ReadSet then read_set(way.ranges)
+          when TreeReads::ReadStr then read_str(way.bytes)
+          when TreeReads::ReadNothing
+            # The empty string is read where the matching is.
+          when TreeReads::ReadFolded
+            read_set(way.ranges)
+            read_fold_str(way.rest, way.node)
+          when TreeReads::ReadTrie then read_trie(way.trie, way.bytes, way.shorter_first)
+          end
         when BeginBranch
           @block = @ir.new_block
           task.entries << @block
@@ -228,7 +166,7 @@ module Naraku
         when GoOn then @block = task.block
         when LeaveRegion then leave_region(task.parent)
         when RestoreDir then @dir = task.dir
-        when RepeatRest then repeat_rest(task.node, task.min, task.max, task.greedy, task.unrolled)
+        when TreeReads::RepeatRest then repeat_rest(task.node, 0, task.max, task.greedy)
         when OptionalIteration
           body = @ir.new_block
           @ir.terminate(@block, IR::Split.new(task.greedy ? [body, task.exit] : [task.exit, body]))
@@ -260,7 +198,7 @@ module Naraku
         when C::NODE_TYPE_ASSERTION then build_assertion(i)
         when C::NODE_TYPE_QUANTIFIER then build_quantifier(i)
         when C::NODE_TYPE_CAPTURE
-          if nested_call?(i)
+          if @in_subroutine && @nested_calls[node[:capture_num]]
             call_subroutine(node[:capture_num])
           else
             build_capture(i)
@@ -282,7 +220,7 @@ module Naraku
 
       #: (usize i) -> void
       def build_child(i)
-        @tasks << Build.new(i + 1) if child?(i)
+        @tasks << TreeReads.build(i + 1) if child?(i)
       end
 
       #: (usize i) -> bool
@@ -290,12 +228,7 @@ module Naraku
 
       #: (usize i) -> Array[usize]
       def children_of(i)
-        count = 0 #: usize
-        child = i + 1
-        while child < @nodes[i][:subtree_end]
-          count += 1
-          child = @nodes[child][:subtree_end]
-        end
+        count = FlatNodes.num_children(@nodes, i)
         child = i + 1
         Array.new(count) do
           at = child
@@ -326,12 +259,6 @@ module Naraku
         end
       end
 
-      #: (usize i) -> usize
-      def fold_of(i)
-        node = @nodes[i]
-        @ir.fold([node[:charset_mode], node[:case_fold][:kind], node[:case_fold][:locale]])
-      end
-
       #: (usize i) -> C::charset_mode_t
       def mode_of(i) = @nodes[i][:charset_mode]
 
@@ -348,7 +275,7 @@ module Naraku
 
       #: (Array[C::code_range] ranges) -> void
       def read_set(ranges)
-        set = @ir.set(ranges)
+        set = @set_table.register(ranges)
         add_read(@block, IR::CharSet.new(set), IR::CharSetBack.new(set))
       end
 
@@ -358,7 +285,7 @@ module Naraku
       #: (Array[u32] codes, usize i) -> void
       def read_fold_str(codes, i)
         fold_str = @ir.fold_str(codes)
-        fold = fold_of(i)
+        fold = @ir.fold(TreeReads.fold_of(@nodes[i]))
         add_read(@block, IR::StrFold.new(fold_str, fold), IR::StrFoldBack.new(fold_str, fold))
       end
 
@@ -386,19 +313,7 @@ module Naraku
           return
         end
 
-        nonempty = [] #: Array[Array[u32]]
-        sequences.each { nonempty << it unless it.empty? }
-        others = [] #: Array[task]
-        if @nodes[i][:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-          nonempty.each { add_folded_ways(others, i, it) }
-        else
-          add_trie_ways(others, @reads.new_trie(nonempty, @dir == :forward), shorter_first)
-        end
-        ways = [] #: Array[task]
-        others.each { ways << it } unless shorter_first
-        ways << ReadSet.new(ranges) unless ranges.empty?
-        ways << ReadNothing.new if nonempty.size < sequences.size
-        others.each { ways << it } if shorter_first
+        ways = @reads.sequence_ways(i, ranges, sequences, shorter_first, @dir == :forward)
         if ways.empty?
           read_set([])
         else
@@ -406,29 +321,10 @@ module Naraku
         end
       end
 
-      #: (Array[task] ways, usize i, Array[u32] folded) -> void
-      def add_folded_ways(ways, i, folded)
-        forward = @dir == :forward
-        @reads.folded_firsts(i, folded, forward).each_with_index do |chars, k|
-          rest = @reads.folded_rest(folded, k + 1, forward)
-          ways << ReadFolded.new(CodeRanges.normalize(chars.map { it..it }), rest, i) unless chars.empty?
-        end
-      end
-
-      #: (Array[task] ways, usize node, bool shorter_first) -> void
-      def add_trie_ways(ways, node, shorter_first)
-        @reads.trie_ways(node, @dir == :forward).each { |child, bytes| ways << ReadTrie.new(child, bytes, shorter_first) }
-      end
-
       #: (usize trie, String bytes, bool shorter_first) -> void
       def read_trie(trie, bytes, shorter_first)
         read_str(bytes)
-        ways = [] #: Array[task]
-        terminal = @reads.trie_terminal?(trie)
-        ways << ReadNothing.new if terminal && shorter_first
-        add_trie_ways(ways, trie, shorter_first)
-        ways << ReadNothing.new if terminal && !shorter_first
-        push_ways(ways)
+        push_ways(@reads.trie_branches(trie, @dir == :forward, shorter_first))
       end
 
       # `\R` is atomic: CR LF is not given back.
@@ -436,7 +332,7 @@ module Naraku
       #: () -> void
       def build_newline
         begin_atomic
-        push_ways([ReadStr.new(@reads.crlf), ReadSet.new(@reads.newlines)])
+        push_ways([TreeReads::ReadStr.new(@reads.crlf), TreeReads::ReadSet.new(@reads.newlines)])
       end
 
       # ----------------------------------------------------------------------
@@ -454,7 +350,7 @@ module Naraku
         when C::ASSERTION_TYPE_END_OF_STRING_LOOSE then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
         when C::ASSERTION_TYPE_END_OF_PREVIOUS_MATCH then @ir.add_op(@block, IR::Assert.new(:end_previous_match))
         when C::ASSERTION_TYPE_WORD_BOUNDARY, C::ASSERTION_TYPE_NON_WORD_BOUNDARY
-          word = @ir.set(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
+          word = @set_table.register(@char_sets.word(node[:charset_mode], node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IS_ASCII_ONLY)))
           op = node[:assertion_type] == C::ASSERTION_TYPE_WORD_BOUNDARY ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
           @ir.add_op(@block, op)
         when C::ASSERTION_TYPE_GRAPHEME_BOUNDARY then @ir.add_op(@block, IR::GraphemeBoundary.new(mode_of(i)))
@@ -507,42 +403,17 @@ module Naraku
       def build_concat(i)
         children = children_of(i)
         children.size.times do |k|
-          @tasks << Build.new(children[@dir == :forward ? children.size - 1 - k : k])
+          @tasks << TreeReads.build(children[@dir == :forward ? children.size - 1 - k : k])
         end
       end
 
-      # Adjacent branches that read one character each are one set: they set no
-      # group, so the later ones fail where the first one failed.
-      #
       #: (usize i) -> void
-      def build_alt(i)
-        children = children_of(i)
-        ways = [] #: Array[task]
-        k = 0 #: usize
-        while k < children.size
-          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[C::code_range]?
-          run_end = k + 1
-          union = [] #: Array[C::code_range]
-          unless set.nil?
-            set.each { union << it }
-            while run_end < children.size
-              next_set = @rewrites.one_char_set(children[run_end])
-              break if next_set.nil?
+      def build_alt(i) = push_ways(@rewrites.alt_ways(children_of(i), @optimize))
 
-              next_set.each { union << it }
-              run_end += 1
-            end
-          end
-          ways << (run_end == k + 1 ? Build.new(children[k]) : ReadSet.new(CodeRanges.normalize(union)))
-          k = run_end
-        end
-        push_ways(ways)
-      end
-
-      #: (Array[task] ways) -> void
+      #: (Array[TreeReads::way] ways) -> void
       def push_ways(ways)
         if ways.size == 1
-          @tasks << ways.first
+          @tasks << TreeReads::Branch.new(ways.first)
           return
         end
 
@@ -551,7 +422,7 @@ module Naraku
         @tasks << EndChoice.new(@block, entries, join)
         ways.size.times do |k|
           @tasks << Terminate.new(IR::Goto.new(join))
-          @tasks << ways[ways.size - 1 - k]
+          @tasks << TreeReads::Branch.new(ways[ways.size - 1 - k])
           @tasks << BeginBranch.new(entries)
         end
       end
@@ -630,27 +501,19 @@ module Naraku
         node = @nodes[i]
         groups = @ir.group_list(TreeReads.descending(node[:capture_nums]))
         if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_DEPTH)
-          level = level_of(i)
+          level = TreeReads.level(node[:depth])
           if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-            fold = fold_of(i)
+            fold = @ir.fold(TreeReads.fold_of(node))
             add_read(@block, IR::BackRefLevelFold.new(groups, fold, level), IR::BackRefLevelFoldBack.new(groups, fold, level))
           else
             add_read(@block, IR::BackRefLevel.new(groups, level), IR::BackRefLevelBack.new(groups, level))
           end
         elsif node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_IGNORE_CASE)
-          fold = fold_of(i)
+          fold = @ir.fold(TreeReads.fold_of(node))
           add_read(@block, IR::BackRefFold.new(groups, fold), IR::BackRefFoldBack.new(groups, fold))
         else
           add_read(@block, IR::BackRef.new(groups), IR::BackRefBack.new(groups))
         end
-      end
-
-      # In two's complement.
-      #
-      #: (usize i) -> u32
-      def level_of(i)
-        depth = @nodes[i][:depth]
-        depth.negative? ? depth + 0x1_0000_0000 : depth
       end
 
       #: (usize i) -> void
@@ -662,7 +525,7 @@ module Naraku
           following = @ir.new_block
           test =
             if node[:flags].anybits?(Runtime::FLAT_NODE_FLAG_HAS_DEPTH)
-              IR::IfSetLevel.new(num, level_of(i), yes, following)
+              IR::IfSetLevel.new(num, TreeReads.level(node[:depth]), yes, following)
             else
               IR::IfSet.new(num, yes, following)
             end #: IR::term
@@ -674,10 +537,10 @@ module Naraku
         @block = yes
         @tasks << GoOn.new(join)
         @tasks << Terminate.new(IR::Goto.new(join))
-        @tasks << Build.new(branches[1]) if branches.size > 1
+        @tasks << TreeReads.build(branches[1]) if branches.size > 1
         @tasks << GoOn.new(check)
         @tasks << Terminate.new(IR::Goto.new(join))
-        @tasks << Build.new(branches.first) unless branches.empty?
+        @tasks << TreeReads.build(branches.first) unless branches.empty?
       end
 
       # A call reads the group one depth deeper.
@@ -691,12 +554,6 @@ module Naraku
         end
 
         call_subroutine(num)
-      end
-
-      #: (usize i) -> bool
-      def nested_call?(i)
-        num = @nodes[i][:capture_num]
-        @in_subroutine && num.positive? && @called[num] && subtree_size(i) > MAX_NESTED_GROUP_NODES
       end
 
       #: (u32 num) -> void
@@ -731,7 +588,7 @@ module Naraku
           if @nodes[root][:type] == C::NODE_TYPE_CAPTURE
             build_capture(root)
           else
-            @tasks << Build.new(root)
+            @tasks << TreeReads.build(root)
           end
           run
           @dir = :forward
@@ -762,17 +619,15 @@ module Naraku
         begin_atomic if node[:quantifier_type] == C::QUANTIFIER_TYPE_POSSESSIVE
         child = index + 1
         if @optimize && @rewrites.unrolled?(child, min)
-          @tasks << RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true)
-          min.times { @tasks << Build.new(child) }
+          @tasks << TreeReads::RepeatRest.new(index, max.nil? ? nil : max - min, greedy) if max.nil? || max != min
+          min.times { @tasks << TreeReads.build(child) }
         else
-          repeat_rest(index, min, max, greedy, false)
+          repeat_rest(index, min, max, greedy)
         end
       end
 
-      #: (usize node, u32 min, u32? max, bool greedy, bool unrolled) -> void
-      def repeat_rest(node, min, max, greedy, unrolled)
-        return if unrolled && !max.nil? && max.zero?
-
+      #: (usize node, u32 min, u32? max, bool greedy) -> void
+      def repeat_rest(node, min, max, greedy)
         child = node + 1
         case @optimize ? @rewrites.rest_kind(child, min, max) : TreeRewrites::COUNTED
         when TreeRewrites::UNCOUNTED then uncounted_loop(child, greedy)
@@ -780,9 +635,6 @@ module Naraku
         else counted_repeat(child, min, max, greedy, @nullable.nullable?(child))
         end
       end
-
-      #: (usize i) -> usize
-      def subtree_size(i) = @nodes[i][:subtree_end] - i
 
       #: (usize child, u32 min, u32? max, bool greedy, bool checks_empty) -> void
       def counted_repeat(child, min, max, greedy, checks_empty)
@@ -798,7 +650,7 @@ module Naraku
         @tasks << TerminateAt.new(head, IR::Repeat.new(index, greedy, body, exit_block))
         @tasks << LeaveRegion.new(parent)
         @tasks << Terminate.new(IR::RepeatEnd.new(index, head, exit_block))
-        @tasks << Build.new(child)
+        @tasks << TreeReads.build(child)
       end
 
       #: (usize child, bool greedy) -> void
@@ -813,7 +665,7 @@ module Naraku
         @tasks << TerminateAt.new(head, IR::Split.new(greedy ? [body, exit_block] : [exit_block, body]))
         @tasks << LeaveRegion.new(parent)
         @tasks << Terminate.new(IR::Goto.new(head))
-        @tasks << Build.new(child)
+        @tasks << TreeReads.build(child)
       end
 
       #: (usize child, bool greedy, u32 max) -> void
@@ -822,7 +674,7 @@ module Naraku
         @tasks << GoOn.new(exit_block)
         @tasks << Terminate.new(IR::Goto.new(exit_block))
         max.times do
-          @tasks << Build.new(child)
+          @tasks << TreeReads.build(child)
           @tasks << OptionalIteration.new(exit_block, greedy)
         end
       end

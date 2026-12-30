@@ -65,6 +65,17 @@ module EngineExecutionSettingsTest
     end
   end
 
+  def test_changing_match_options_after_construction_does_not_break_search
+    [true, false].each do |optimize|
+      options = { memo_table: :evict }
+      regexp = new_regexp('a'.b, ENC, optimize:, match_options: options)
+      options[:memo_table] = :unknown
+      [ENC, Naraku::Encoding::US_ASCII].each do |enc|
+        assert_equal [1, 2], regexp.search('ba', enc).range
+      end
+    end
+  end
+
   def test_settings_written_again
     prog = compile('(**upgrade_len=1)(**upgrade_len=2)(**memo_table=none)(**memo_table=evict)a', match_options: { upgrade_len: 3 })
     assert_equal({ memo_table: :evict, upgrade_len: 2, upgrade_ticks: 10_000 }, prog.match_options)
@@ -292,6 +303,51 @@ module EngineExecutionSettingsTest
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
   end
 
+  def test_single_character_set_at_different_offsets
+    regexp = new_regexp('[a漢]'.b, ENC)
+    regexp.program(ENC).upgrade
+    assert regexp.match?(' xa', ENC, 1)
+    assert regexp.match?(' 漢'.b, ENC, 1)
+    refute regexp.match?('a界'.b, ENC, 1)
+    refute regexp.match?('a', ENC, 1)
+  end
+
+  def test_existence_when_only_one_start_is_possible
+    [
+      ['\A[[:space:]]*\z', " \t", 0, true],
+      ['\A[[:space:]]*\z', 'a  ', 0, false],
+      ['\G(?:ab|cd)', 'xab', 1, true],
+      ['\G(?:ab|cd)', 'xxab', 1, false],
+      ['(?m).*foo', "x\nfoo", 1, true],
+      ['(?m).*foo', "x\nbar", 1, false],
+      ['[ab]\d', 'xxb1', 2, true],
+      ['[ab]\d', 'xxb', 2, false],
+    ].each do |source, string, start, expected|
+      regexp = new_regexp(source.b, ENC)
+      regexp.program(ENC).upgrade
+      assert_equal expected, regexp.match?(string, ENC, start), source
+    end
+  end
+
+  def test_search_after_a_failed_first_candidate
+    regexp = new_regexp('([ab])\d'.b, ENC)
+    regexp.program(ENC).upgrade
+    assert regexp.match?('axxb1', ENC)
+    assert_equal [[3, 5], [3, 4]], regexp.search('axxb1', ENC)&.to_a
+    refute regexp.match?('axxbx', ENC)
+    assert_nil regexp.search('axxbx', ENC)
+  end
+
+  def test_optional_prefix_at_a_fixed_position
+    regexp = new_regexp('(-)?\d'.b, ENC)
+    regexp.program(ENC).upgrade
+    string = 'x-12'
+    assert_nil regexp.match_at(string, ENC, 0)
+    assert_equal [[1, 3], [1, 2]], regexp.match_at(string, ENC, 1)&.to_a
+    assert_equal [[2, 3], nil], regexp.match_at(string, ENC, 2)&.to_a
+    assert_nil regexp.match_at(string, ENC, string.bytesize)
+  end
+
   def test_searches_of_a_grapheme_cluster_alone
     regexp = new_regexp('\X'.b, ENC)
     string = "a\r\né"
@@ -335,6 +391,15 @@ module EngineExecutionSettingsTest
     regexp = new_regexp('(?:a{0,45}){0,45}'.b, ENC, no_backtrack: true)
     assert_predicate regexp, :linear_time?
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC, no_backtrack: true), :linear_time?
+  end
+
+  def test_program_error_keeps_effective_pattern_limits
+    source = '(*max_parse_depth=100)(**max_nfa_size=1)(**no_backtrack)[ab]{100}'.b
+    limits = Naraku::PatternLimits.new(max_parse_depth: 10)
+    regexp = new_regexp(source, ENC, limits:)
+    error = assert_raises(Naraku::ParseError) { regexp.search('a', ENC) }
+    assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
+    assert_equal limits.with(max_nfa_size: 1), error.limits
   end
 
   def test_must_be_memoizable_of_the_host

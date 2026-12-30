@@ -38,16 +38,6 @@ module Kikyo
       end
 
       def c_struct = "#{c_prefix}_t"
-
-      def nesting
-        list = []
-        ns = self
-        while ns
-          list << ns
-          ns = ns.parent
-        end
-        list
-      end
     end
   end
 end

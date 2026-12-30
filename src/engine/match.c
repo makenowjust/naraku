@@ -499,6 +499,40 @@ static inline bool first_by_table(const ink_program_body_t* prog, const ink_matc
   return prog->one_pass && !state->dfa_no_match_at_first && prog->try_next == INK_TRY_NEXT_NEEDLE;
 }
 
+NARAKU_INLINE nk_error_t finish_dfa_match(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  ink_program_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t begin,
+  size_t end,
+  size_t end_of_previous_match,
+  nk_match_t* match,
+  bool* matched
+) {
+#if INK_WHOLE_MATCH_ONLY
+  // The DFA does not find the beginning that `\K` sets.
+  if (prog->nfa_keeps) {
+#else
+  if (prog->nfa_saves) {
+#endif
+    if (!by_vm(prog, state)) {
+      return pike_match(prog, state, cache, str, len, begin, begin, end_of_previous_match, true, match, matched);
+    }
+    return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
+  }
+  match->captures[0] = (nk_span_t){begin, end};
+#if !INK_WHOLE_MATCH_ONLY
+  for (size_t i = 1; i <= prog->num_captures; i++) {
+    match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
+  }
+#endif
+  match->tried_at = begin;
+  *matched = true;
+  return NK_SUCCESS;
+}
+
 // `*done` is false if the DFA gave up. With `again`, it gives up where it would
 // read too far after a match, for the virtual machine to keep its memo table.
 NARAKU_INLINE nk_error_t dfa_match(
@@ -543,11 +577,16 @@ NARAKU_INLINE nk_error_t dfa_match(
       return cursor.err;
     }
     start = first;
-    anchored = match != NULL && ink_prefilter_only_try(prog, &cursor, first, end_of_previous_match);
+  }
+  // When the VM gets the first try anyway, only a failure needs to know
+  // whether the prefilter allows another start.
+  bool try_first = vm_after && (prog->one_pass || again) && !state->dfa_no_match_at_first;
+  if (!try_first && !anchored) {
+    anchored = ink_prefilter_only_try(prog, &cursor, start, end_of_previous_match);
   }
   bool before_needle = !anchored && prog->match_method == INK_MATCH_BEFORE_NEEDLE;
   nk_error_t err = NK_SUCCESS;
-  bool vm_first = vm_after && (anchored || ((prog->one_pass || again) && !state->dfa_no_match_at_first));
+  bool vm_first = try_first || (vm_after && anchored);
   if (vm_first) {
     begin = start;
     end = SIZE_MAX;
@@ -584,13 +623,26 @@ NARAKU_INLINE nk_error_t dfa_match(
 #if INK_WHOLE_MATCH_ONLY
     if (match == NULL) {
       state->engines_used |= ENGINE_BIT(INK_ENGINE_BACKTRACK);
+      // SET followed by MATCH consumes no ticks on success. Leave failures
+      // to the VM, which counts the failed try and may need to interrupt.
+      if (
+        ink_single_instruction(prog) && ink_insn_op(prog->insns) == INK_OP_SET && begin < len &&
+        (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
+        ink_byte_in_ascii_set(prog->sets[ink_insn_slot(prog->insns, INK_ARG_SET_SET)].ascii, str[begin])
+      ) {
+        *matched = true;
+        return NK_SUCCESS;
+      }
       err = ink_vm_match_one_pass(prog, state, str, len, begin, end_of_previous_match, NULL, matched);
     } else
 #endif
     {
       err = vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
     }
-    if (err != NK_SUCCESS || *matched || end != SIZE_MAX || anchored) {
+    if (
+      err != NK_SUCCESS || *matched || end != SIZE_MAX || anchored ||
+      (vm_first && ink_prefilter_only_try(prog, &cursor, start, end_of_previous_match))
+    ) {
       return err;
     }
     state->dfa_no_match_at_first = true;
@@ -611,26 +663,7 @@ NARAKU_INLINE nk_error_t dfa_match(
       done
     );
   }
-#if INK_WHOLE_MATCH_ONLY
-  // The DFA does not find the beginning that `\K` sets.
-  if (prog->nfa_keeps) {
-#else
-  if (prog->nfa_saves) {
-#endif
-    if (!by_vm(prog, state)) {
-      return pike_match(prog, state, cache, str, len, begin, begin, end_of_previous_match, true, match, matched);
-    }
-    return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
-  }
-  match->captures[0] = (nk_span_t){begin, end};
-#if !INK_WHOLE_MATCH_ONLY
-  for (size_t i = 1; i <= prog->num_captures; i++) {
-    match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
-  }
-#endif
-  match->tried_at = begin;
-  *matched = true;
-  return NK_SUCCESS;
+  return finish_dfa_match(prog, state, cache, str, len, begin, end, end_of_previous_match, match, matched);
 }
 
 typedef struct {
@@ -858,11 +891,8 @@ INK_NOINLINE nk_error_t ink_literal_forward(
   nk_match_t* match,
   bool* matched
 ) {
-  ink_prefilter_cursor_t cursor = {
-    .interrupt = interrupt,
-    .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES,
-    .err = NK_SUCCESS
-  };
+  ink_prefilter_cursor_t cursor;
+  ink_scan_init(&cursor, interrupt);
   size_t known = start;
   size_t at = start;
   for (;;) {
@@ -971,6 +1001,12 @@ static nk_error_t line_tries(
   return NK_SUCCESS;
 }
 
+// Resume the VM instead of making the DFA read ahead over the same input again.
+static bool resume_vm(const ink_program_body_t* prog, const ink_match_state_t* state, size_t start) {
+  return prog->nfa_unbounded_before_match && state->engine == INK_ENGINE_AUTO && by_vm(prog, state) &&
+         ink_memo_has_read_ahead(state, prog, start);
+}
+
 // Keeps the records of the memo table if `again`; tells only whether a match
 // exists if `match` is NULL.
 NARAKU_INLINE nk_error_t match_by_engines(
@@ -989,7 +1025,8 @@ NARAKU_INLINE nk_error_t match_by_engines(
   if (by_pike(prog, state)) {
     return pike_match(prog, state, cache, str, len, start, last_start, end_of_previous_match, false, match, matched);
   }
-  if (by_dfa(prog, state, false)) {
+  bool resume = state->vm_ready && again && resume_vm(prog, state, start);
+  if (!resume && by_dfa(prog, state, false)) {
     dfa_finished_t r;
     if (vm_after_dfa(prog, state, match)) {
       r = dfa_match_for_groups(
@@ -1113,26 +1150,7 @@ static INK_NOINLINE nk_error_t match_from_end(
     *matched = true;
     return NK_SUCCESS;
   }
-#if INK_WHOLE_MATCH_ONLY
-  // The DFA does not find the beginning that `\K` sets.
-  if (prog->nfa_keeps) {
-#else
-  if (prog->nfa_saves) {
-#endif
-    if (!by_vm(prog, state)) {
-      return pike_match(prog, state, cache, str, len, begin, begin, end_of_previous_match, true, match, matched);
-    }
-    return vm_match_at(prog, state, cache, str, len, begin, end_of_previous_match, false, match, matched);
-  }
-  match->captures[0] = (nk_span_t){begin, len};
-#if !INK_WHOLE_MATCH_ONLY
-  for (size_t i = 1; i <= prog->num_captures; i++) {
-    match->captures[i] = (nk_span_t){NK_UNSET, NK_UNSET};
-  }
-#endif
-  match->tried_at = begin;
-  *matched = true;
-  return NK_SUCCESS;
+  return finish_dfa_match(prog, state, cache, str, len, begin, len, end_of_previous_match, match, matched);
 }
 
 // A head found among the few bytes before a position gives its boundary at
@@ -2255,16 +2273,19 @@ nk_error_t ink_match_with_groups(
   const ink_program_body_t* body = ink_program_body(program);
   ink_match_state_t state;
   init_state(&state, program, settings);
-  nk_error_t err;
   if (
     starts.begin == starts.end && starts.begin <= len && ink_vm_one_pass(body, &state, match) && !body->fast_compile &&
     !body->no_backtrack
   ) {
     *out_matched = false;
-    err = ink_vm_match_one_pass(body, &state, str, len, starts.begin, starts.begin, match, out_matched);
-  } else {
-    err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
+    const ink_insn_t* first = body->insns;
+    // A fresh, fully compiled try cannot reach an interrupt on its first failure.
+    if (ink_insn_op(first) == INK_OP_SPLIT_PEEK && ink_split_peek(body, first, str, len, starts.begin) == 0) {
+      return NK_SUCCESS;
+    }
+    return ink_vm_match_one_pass(body, &state, str, len, starts.begin, starts.begin, match, out_matched);
   }
+  nk_error_t err = forward_from(&state, encoding_cache, str, len, starts, match, out_matched);
   destroy_state(&state);
   return err;
 }

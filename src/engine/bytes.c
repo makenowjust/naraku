@@ -37,7 +37,6 @@
 //
 // ============================================================================
 
-#if defined(SIMD_SSE2)
 // `x` is not 0.
 static inline unsigned ctz32(uint32_t x) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -55,7 +54,6 @@ static inline unsigned ctz32(uint32_t x) {
   return i;
 #endif
 }
-#endif
 
 #if defined(SIMD_SSE2)
 static inline unsigned top32(uint32_t x) {
@@ -269,6 +267,9 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
   if (from >= end) {
     return end;
   }
+  if (str[from + k1] == b1 && str[from + k2] == b2) {
+    return from;
+  }
   size_t at = from;
   // A block reads the positions up to `at + 15`, below `end`. The first 256
   // positions go one block at a time, for a pair near `from`.
@@ -282,6 +283,9 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
       return at + ctz32(mask);
     }
     at += 16;
+  }
+  if (at == end) {
+    return end;
   }
   while (end - at >= 64) {
     __m128i e0 = sse2_pair_block(str + at, k1, v1, k2, v2);
@@ -318,6 +322,9 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
       return at + (ctz64(mask) >> 2);
     }
     at += 16;
+  }
+  if (at == end) {
+    return end;
   }
   while (end - at >= 64) {
     uint8x16_t e[4];
@@ -834,6 +841,12 @@ static int compare_literals(const uint8_t* lits, size_t a, size_t b) {
   return c != 0 ? c : (na > nb) - (na < nb);
 }
 
+static inline void teddy_buckets(ink_teddy_t* teddy, size_t n) {
+  for (size_t b = 0; b <= INK_TEDDY_BUCKETS; b++) {
+    teddy->begins[b] = (uint8_t)(b * n / INK_TEDDY_BUCKETS);
+  }
+}
+
 void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   memset(teddy, 0, sizeof(*teddy));
   size_t at[INK_TEDDY_MAX_LITERALS];
@@ -858,9 +871,7 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
     teddy->offsets[i] = (uint16_t)(at[i] + 1);
     teddy->lens[i] = lits[at[i]];
   }
-  for (size_t b = 0; b <= INK_TEDDY_BUCKETS; b++) {
-    teddy->begins[b] = (uint8_t)(b * n / INK_TEDDY_BUCKETS);
-  }
+  teddy_buckets(teddy, n);
   for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
       const uint8_t* lit = lits + teddy->offsets[i];
@@ -900,9 +911,7 @@ void ink_teddy_init_sets(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
     }
   }
   teddy->num_masks = (uint32_t)(shortest < INK_TEDDY_MAX_MASKS ? shortest : INK_TEDDY_MAX_MASKS);
-  for (size_t b = 0; b <= INK_TEDDY_BUCKETS; b++) {
-    teddy->begins[b] = (uint8_t)(b * n / INK_TEDDY_BUCKETS);
-  }
+  teddy_buckets(teddy, n);
   for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
       const uint8_t* sets = lits + teddy->offsets[i];
@@ -918,13 +927,27 @@ void ink_teddy_init_sets(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   }
 }
 
-static inline bool teddy_sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
-  for (const uint8_t* end = p + n; p < end; p++, sets += 32) {
-    if (((sets[*p >> 3] >> (*p & 7)) & 1) == 0) {
+static inline bool sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
+  while (n >= 4) {
+    if (
+      !ink_byte_in_set(sets, p[0]) || !ink_byte_in_set(sets + 32, p[1]) || !ink_byte_in_set(sets + 64, p[2]) ||
+      !ink_byte_in_set(sets + 96, p[3])
+    ) {
       return false;
     }
+    sets += 128;
+    p += 4;
+    n -= 4;
   }
-  return true;
+  if (n >= 2) {
+    if (!ink_byte_in_set(sets, p[0]) || !ink_byte_in_set(sets + 32, p[1])) {
+      return false;
+    }
+    sets += 64;
+    p += 2;
+    n -= 2;
+  }
+  return n == 0 || ink_byte_in_set(sets, *p);
 }
 
 static inline bool teddy_literal_at(const uint8_t* lit, size_t n, const uint8_t* p) {
@@ -944,17 +967,16 @@ NARAKU_INLINE bool teddy_verify_by(
   uint32_t bits,
   bool sets
 ) {
-  for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
-    if (((bits >> b) & 1) == 0) {
-      continue;
-    }
+  while (bits != 0) {
+    unsigned b = ctz32(bits);
+    bits &= bits - 1;
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
       size_t n = teddy->lens[i];
       const uint8_t* lit = lits + teddy->offsets[i];
       if (n > len - at) {
         continue;
       }
-      if (sets ? teddy_sets_at(lit, n, str + at) : teddy_literal_at(lit, n, str + at)) {
+      if (sets ? sets_at(lit, n, str + at) : teddy_literal_at(lit, n, str + at)) {
         return true;
       }
     }
@@ -965,7 +987,7 @@ NARAKU_INLINE bool teddy_verify_by(
 static inline bool
 teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
   if (teddy->single_bytes) {
-    return ((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0;
+    return ink_byte_in_set(teddy->bytes, str[at]);
   }
   if (teddy->sets) {
     return teddy_verify_by(teddy, lits, str, len, at, bits, true);
@@ -988,7 +1010,7 @@ NARAKU_INLINE size_t teddy_find_scalar_by(
   size_t m
 ) {
   // A literal has at least `m` bytes.
-  for (size_t at = from; at < until && len - at >= m; at++) {
+  for (size_t at = from; at < until; at++) {
     uint32_t bits = 0xFF;
     for (size_t j = 0; j < m; j++) {
       uint8_t c = str[at + j];
@@ -1010,13 +1032,13 @@ static size_t teddy_find_scalar_until(
   size_t from,
   size_t until
 ) {
-  if (teddy->single_bytes) {
-    for (size_t at = from; at < until; at++) {
-      if (((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0) {
-        return at;
-      }
-    }
+  // Stop where fewer than m bytes remain for the masks.
+  size_t m = teddy->num_masks;
+  if (len < m) {
     return SIZE_MAX;
+  }
+  if (until > len - m + 1) {
+    until = len - m + 1;
   }
   switch (teddy->num_masks) {
     case 1:
@@ -1030,6 +1052,14 @@ static size_t teddy_find_scalar_until(
 
 size_t
 ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  if (teddy->single_bytes) {
+    for (size_t at = from; at < len; at++) {
+      if (ink_byte_in_set(teddy->bytes, str[at])) {
+        return at;
+      }
+    }
+    return SIZE_MAX;
+  }
   return teddy_find_scalar_until(teddy, lits, str, len, from, len);
 }
 
@@ -1067,6 +1097,59 @@ size_t ink_teddy_rfind_scalar(
 // string.
 
 #if defined(SIMD_SSSE3)
+// Check 8 to 16 starting positions. A partial block always starts at zero.
+NARAKU_INLINE TARGET_SSSE3 size_t teddy_ssse3_block(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t m,
+  size_t block,
+  size_t count
+) {
+  __m128i lo[INK_TEDDY_MAX_MASKS];
+  __m128i hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
+    hi[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
+  }
+  const __m128i nibble = _mm_set1_epi8(0x0F);
+  const __m128i zero = _mm_setzero_si128();
+  const __m128i indices = _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0);
+  __m128i shift = _mm_add_epi8(indices, _mm_set1_epi8((char)(16 - count)));
+  __m128i res = _mm_set1_epi8((char)0xFF);
+  for (size_t j = 0; j < m; j++) {
+    __m128i x;
+    if (count < 16) {
+      // Load the first and last eight positions and shuffle the overlap
+      // out of the upper half. The mask below discards unused lanes.
+      __m128i first = _mm_loadl_epi64((const __m128i*)(const void*)(str + j));
+      __m128i tail = _mm_loadl_epi64((const __m128i*)(const void*)(str + count - 8 + j));
+      x = _mm_unpacklo_epi64(first, _mm_shuffle_epi8(tail, shift));
+    } else {
+      x = _mm_loadu_si128((const __m128i*)(const void*)(str + block + j));
+    }
+    __m128i l = _mm_shuffle_epi8(lo[j], _mm_and_si128(x, nibble));
+    __m128i h = _mm_shuffle_epi8(hi[j], _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
+    res = _mm_and_si128(res, _mm_and_si128(l, h));
+  }
+  uint32_t mask = ~(uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(res, zero)) & ((UINT32_C(1) << count) - 1) &
+                  (UINT32_C(0xFFFF) << (from - block));
+  if (mask != 0) {
+    uint8_t lanes[16];
+    _mm_storeu_si128((__m128i*)(void*)lanes, res);
+    while (mask != 0) {
+      unsigned i = ctz32(mask);
+      mask &= mask - 1;
+      if (teddy_verify(teddy, lits, str, len, block + i, lanes[i])) {
+        return block + i;
+      }
+    }
+  }
+  return SIZE_MAX;
+}
+
 // `m` is `teddy->num_masks`.
 NARAKU_INLINE TARGET_SSSE3 size_t teddy_find_ssse3_by(
   const ink_teddy_t* teddy,
@@ -1076,57 +1159,25 @@ NARAKU_INLINE TARGET_SSSE3 size_t teddy_find_ssse3_by(
   size_t from,
   size_t m
 ) {
-  if (from >= len || len - from < m) {
+  if (len < 7 + m) {
+    return ink_teddy_find_scalar(teddy, lits, str, len, from);
+  }
+  if (from > len - m) {
     return SIZE_MAX;
   }
-  __m128i lo[INK_TEDDY_MAX_MASKS];
-  __m128i hi[INK_TEDDY_MAX_MASKS];
-  for (size_t j = 0; j < m; j++) {
-    lo[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
-    hi[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
+  size_t count = len - m + 1;
+  if (count < 16) {
+    return teddy_ssse3_block(teddy, lits, str, len, from, m, 0, count);
   }
-  const __m128i nibble = _mm_set1_epi8(0x0F);
-  const __m128i zero = _mm_setzero_si128();
-  uint8_t copy[16 + INK_TEDDY_MAX_MASKS - 1];
-  const uint8_t* bytes = str;
-  size_t last = 0;
-  uint32_t lanes_in = 0xFFFF;
-  if (len < 15 + m) {
-    memset(copy, 0, sizeof(copy));
-    memcpy(copy, str, len);
-    bytes = copy;
-    lanes_in = (UINT32_C(2) << (len - m)) - 1;
-  } else {
-    last = len - 15 - m;
+  size_t last = count - 16;
+  while (from < last) {
+    size_t found = teddy_ssse3_block(teddy, lits, str, len, from, m, from, 16);
+    if (found != SIZE_MAX) {
+      return found;
+    }
+    from += 16;
   }
-  size_t at = from;
-  for (;;) {
-    size_t block = at < last ? at : last;
-    __m128i res = _mm_set1_epi8((char)0xFF);
-    for (size_t j = 0; j < m; j++) {
-      __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(bytes + block + j));
-      __m128i l = _mm_shuffle_epi8(lo[j], _mm_and_si128(x, nibble));
-      __m128i h = _mm_shuffle_epi8(hi[j], _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
-      res = _mm_and_si128(res, _mm_and_si128(l, h));
-    }
-    uint32_t mask =
-      ~(uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(res, zero)) & lanes_in & (UINT32_C(0xFFFF) << (at - block));
-    if (mask != 0) {
-      uint8_t lanes[16];
-      _mm_storeu_si128((__m128i*)(void*)lanes, res);
-      while (mask != 0) {
-        unsigned i = ctz32(mask);
-        mask &= mask - 1;
-        if (teddy_verify(teddy, lits, str, len, block + i, lanes[i])) {
-          return block + i;
-        }
-      }
-    }
-    if (block == last) {
-      return SIZE_MAX;
-    }
-    at = block + 16;
-  }
+  return teddy_ssse3_block(teddy, lits, str, len, from, m, last, 16);
 }
 
 TARGET_SSSE3 size_t
@@ -1207,6 +1258,33 @@ NARAKU_INLINE TARGET_AVX2 size_t teddy_find_avx2_by(
     hi[j] = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]));
   }
   const __m256i nibble = _mm256_set1_epi8(0x0F);
+  // A single needle uses only bit 7. Put the second mask in bit 6
+  // so the same two shuffles classify both bytes of each pair.
+  if (m == 2 && teddy->sets && teddy->begins[INK_TEDDY_BUCKETS] == 1) {
+    __m256i pair_lo = _mm256_or_si256(lo[0], _mm256_srli_epi16(lo[1], 1));
+    __m256i pair_hi = _mm256_or_si256(hi[0], _mm256_srli_epi16(hi[1], 1));
+    const uint8_t* sets = lits + teddy->offsets[0];
+    size_t at = from;
+    do {
+      __m256i x = _mm256_loadu_si256((const __m256i*)(const void*)(str + at));
+      __m256i l = _mm256_shuffle_epi8(pair_lo, _mm256_and_si256(x, nibble));
+      __m256i h = _mm256_shuffle_epi8(pair_hi, _mm256_and_si256(_mm256_srli_epi16(x, 4), nibble));
+      __m256i bits = _mm256_and_si256(l, h);
+      uint32_t first = (uint32_t)_mm256_movemask_epi8(bits);
+      uint32_t second = (uint32_t)_mm256_movemask_epi8(_mm256_add_epi8(bits, bits));
+      uint32_t mask = first & (second >> 1);
+      while (mask != 0) {
+        unsigned i = ctz32(mask);
+        mask &= mask - 1;
+        if (sets_at(sets, 2, str + at + i)) {
+          return at + i;
+        }
+      }
+      // The last byte can start the next pair.
+      at += 31;
+    } while (at <= len - 32);
+    return teddy_find_ssse3_by(teddy, lits, str, len, at, m);
+  }
   const __m256i zero = _mm256_setzero_si256();
   size_t at = from;
   while (at < len && len - at >= 31 + m) {
@@ -1317,6 +1395,32 @@ NARAKU_INLINE size_t teddy_find_neon_by(
     lo[j] = vld1q_u8(teddy->lo[j]);
     hi[j] = vld1q_u8(teddy->hi[j]);
   }
+  // As in the AVX2 scan, bits 7 and 6 test the first and second sets.
+  if (m == 2 && len - from >= 16 && teddy->sets && teddy->begins[INK_TEDDY_BUCKETS] == 1) {
+    const uint8x16_t pair_lo = vorrq_u8(lo[0], vshrq_n_u8(lo[1], 1));
+    const uint8x16_t pair_hi = vorrq_u8(hi[0], vshrq_n_u8(hi[1], 1));
+    const uint8_t* sets = lits + teddy->offsets[0];
+    for (size_t at = from;; at += 15) {
+      uint8x16_t x = vld1q_u8(str + at);
+      uint8x16_t l = vqtbl1q_u8(pair_lo, vandq_u8(x, nibble));
+      uint8x16_t h = vqtbl1q_u8(pair_hi, vshrq_n_u8(x, 4));
+      uint8x16_t bits = vandq_u8(l, h);
+      uint8x16_t next = vextq_u8(bits, vdupq_n_u8(0), 1);
+      uint8x16_t hit = vandq_u8(bits, vshlq_n_u8(next, 1));
+      uint64_t mask = neon_mask(vtstq_u8(hit, hit));
+      while (mask != 0) {
+        unsigned i = ctz64(mask) >> 2;
+        mask &= ~(UINT64_C(0xF) << (4 * i));
+        if (sets_at(sets, 2, str + at + i)) {
+          return at + i;
+        }
+      }
+      // The last lane has no successor. Start the next scan there.
+      if (len - at < 31) {
+        return teddy_find_scalar_until(teddy, lits, str, len, at + 15, len);
+      }
+    }
+  }
   uint8_t copy[16 + INK_TEDDY_MAX_MASKS - 1];
   const uint8_t* bytes = str;
   size_t last = 0;
@@ -1346,7 +1450,8 @@ NARAKU_INLINE size_t teddy_find_neon_by(
       while (mask != 0) {
         unsigned i = ctz64(mask) >> 2;
         mask &= ~(UINT64_C(0xF) << (4 * i));
-        if (teddy_verify(teddy, lits, str, len, block + i, lanes[i])) {
+        // ink_teddy_find has already handled single-byte alternatives.
+        if (teddy_verify_by(teddy, lits, str, len, block + i, lanes[i], teddy->sets)) {
           return block + i;
         }
       }
@@ -1483,15 +1588,6 @@ size_t ink_teddy_rfind(
 //
 // ============================================================================
 
-static inline bool sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
-  for (const uint8_t* end = p + n; p < end; p++, sets += 32) {
-    if (((sets[*p >> 3] >> (*p & 7)) & 1) == 0) {
-      return false;
-    }
-  }
-  return true;
-}
-
 // The search of pairs reads fewer positions than a block one by one, which
 // costs more than `memchr` of the first byte.
 #define PAIR_MIN_POSITIONS 16
@@ -1535,6 +1631,45 @@ static INK_NOINLINE size_t needle_find_pair_long(
   return SIZE_MAX;
 }
 
+#if defined(SIMD_SSE2) || defined(SIMD_NEON)
+NARAKU_INLINE size_t needle_scan_pair_tail(
+  const uint8_t* str,
+  size_t at,
+  size_t end,
+  const uint8_t* s_bytes,
+  size_t n,
+  bool sets,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  // Pair scans start with at least 16 positions. Reuse the last full block
+  // and discard positions through the rejected candidate.
+  size_t block = end - 16;
+#if defined(SIMD_SSE2)
+  __m128i eq = sse2_pair_block(str + block, k1, sse2_splat(b1), k2, sse2_splat(b2));
+  uint32_t mask = (uint32_t)_mm_movemask_epi8(eq) >> (at - block);
+#else
+  uint8x16_t eq = neon_pair_block(str + block, k1, vdupq_n_u8(b1), k2, vdupq_n_u8(b2));
+  // Keep one bit per matching byte so each iteration clears one candidate.
+  uint64_t mask = (neon_mask(eq) >> (4 * (at - block))) & UINT64_C(0x1111111111111111);
+#endif
+  while (mask != 0) {
+#if defined(SIMD_SSE2)
+    size_t candidate = at + ctz32(mask);
+#else
+    size_t candidate = at + (ctz64(mask) >> 2);
+#endif
+    if (needle_at(str, candidate, s_bytes, n, sets)) {
+      return candidate;
+    }
+    mask &= mask - 1;
+  }
+  return end;
+}
+#endif
+
 NARAKU_INLINE size_t needle_scan(
   const uint8_t* str,
   size_t at,
@@ -1548,18 +1683,30 @@ NARAKU_INLINE size_t needle_scan(
   uint8_t b2,
   bool pair
 ) {
-  for (;;) {
+  while (at < end) {
     if (pair) {
       at = find_pair(str, at, end, k1, b1, k2, b2);
-    } else {
-      const uint8_t* found = memchr(str + at + k1, b1, end - at);
+    } else if (str[at + k1] != b1) {
+      const uint8_t* found = memchr(str + at + k1 + 1, b1, end - at - 1);
       at = found == NULL ? end : (size_t)(found - str) - k1;
     }
-    if (at == end || needle_at(str, at, s_bytes, n, sets)) {
-      return at;
+    if (at == end) {
+      return end;
     }
-    at++;
+    // Consecutive candidates need no further memchr.
+    do {
+      if (needle_at(str, at, s_bytes, n, sets)) {
+        return at;
+      }
+      at++;
+    } while (!pair && at < end && str[at + k1] == b1);
+#if defined(SIMD_SSE2) || defined(SIMD_NEON)
+    if (pair && end - at < PAIR_MIN_POSITIONS) {
+      return at == end ? end : needle_scan_pair_tail(str, at, end, s_bytes, n, sets, k1, b1, k2, b2);
+    }
+#endif
   }
+  return end;
 }
 
 NARAKU_INLINE size_t needle_find_pair(
@@ -1667,6 +1814,44 @@ size_t ink_table_skip_far(
   }
 }
 
+// One byte, or up to three byte literals separated by their length prefixes.
+NARAKU_INLINE size_t needle_find_bytes(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  const uint8_t* bytes,
+  size_t count
+) {
+  while (at < len) {
+    size_t piece = ink_scan_end(cur, at, len);
+    size_t found;
+    switch (count) {
+      case 1:
+      {
+        const uint8_t* p = memchr(str + at, bytes[0], piece - at);
+        found = p == NULL ? piece : (size_t)(p - str);
+        break;
+      }
+      case 2:
+        found = ink_find_byte2(str, piece, at, bytes[0], bytes[2]);
+        break;
+      default:
+        found = ink_find_byte3(str, piece, at, bytes[0], bytes[2], bytes[4]);
+        break;
+    }
+    bool hit = found < piece;
+    if (!ink_scan_count(cur, at, found + hit)) {
+      return SIZE_MAX;
+    }
+    if (hit) {
+      return found;
+    }
+    at = piece;
+  }
+  return SIZE_MAX;
+}
+
 size_t ink_needle_find(
   const ink_program_body_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -1679,39 +1864,17 @@ size_t ink_needle_find(
   const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
   size_t at = from;
   if (pf->kind == INK_PREFILTER_LITERAL) {
+    if (s->len == 1) {
+      return needle_find_bytes(cur, str, len, at, s_bytes, 1);
+    }
     size_t k1 = pf->offset;
     size_t k2 = pf->offset2;
     return needle_find_pair(cur, str, len, at, s_bytes, s->len, false, k1, s_bytes[k1], k2, s_bytes[k2]);
   }
-  if (pf->kind == INK_PREFILTER_LITERALS && prog->prefilter_num_literal_bytes != 0) {
-    while (at < len) {
-      size_t piece = ink_scan_end(cur, at, len);
-      size_t found;
-      switch (prog->prefilter_num_literal_bytes) {
-        case 1:
-        {
-          const uint8_t* p = memchr(str + at, s_bytes[1], piece - at);
-          found = p == NULL ? piece : (size_t)(p - str);
-          break;
-        }
-        case 2:
-          found = ink_find_byte2(str, piece, at, s_bytes[1], s_bytes[3]);
-          break;
-        default:
-          found = ink_find_byte3(str, piece, at, s_bytes[1], s_bytes[3], s_bytes[5]);
-          break;
-      }
-      if (found < piece) {
-        return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
-      }
-      if (!ink_scan_count(cur, at, piece)) {
-        return SIZE_MAX;
-      }
-      at = piece;
-    }
-    return SIZE_MAX;
-  }
   if (pf->kind == INK_PREFILTER_LITERALS) {
+    if (prog->prefilter_num_literal_bytes != 0) {
+      return needle_find_bytes(cur, str, len, at, s_bytes + 1, prog->prefilter_num_literal_bytes);
+    }
     // A piece is searched with the bytes of the longest literal after it, so
     // that a literal that begins in it is found whole.
     while (at < len) {

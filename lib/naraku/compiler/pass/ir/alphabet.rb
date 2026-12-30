@@ -20,13 +20,8 @@ module Naraku
       #   # @kikyo bits: 64
       #   type builtin_bits = Integer
 
-      # The transitions of a state of the DFA are an array by the classes.
-      MAX_CLASSES = 1024 #: u32
-
       # A class of the built-in classes is a bit set of them.
       MAX_BUILTINS = 64 #: usize
-
-      NEWLINE = 0x0A #: u32
 
       module_function
 
@@ -40,7 +35,7 @@ module Naraku
         builtin_sets = [] #: Array[Array[C::code_range]]
         keys = [] #: Array[u32]
         codes = [] #: Array[u32]
-        seen_sets = Array.new(ir.sets.size, false)
+        seen_sets = Array.new(ir.char_sets.size, false)
         seen_peeks = Array.new(ir.strs.size, false)
         lines = false
         loose = false
@@ -52,12 +47,12 @@ module Naraku
             next if seen_sets[arg]
 
             seen_sets[arg] = true
-            key = ir.builtin_key(arg)
+            key = ir.char_sets.builtin_key(arg)
             if key.nil?
-              sets << ir.sets[arg]
+              sets << ir.char_sets[arg]
             elsif !keys.include?(key)
               keys << key
-              builtin_sets << ir.sets[arg]
+              builtin_sets << ir.char_sets[arg]
             end
           when Runtime::NFA_PEEK
             next if seen_peeks[arg]
@@ -68,13 +63,13 @@ module Naraku
           when Runtime::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
-        sets << [NEWLINE..NEWLINE] if lines
+        sets << [Runtime::NEWLINE..Runtime::NEWLINE] if lines
         if keys.size > MAX_BUILTINS
           builtin_sets.each { sets << it }
           keys.clear
         end
         codes = codes.uniq.sort
-        limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
+        limit = loose ? Runtime::MAX_CLASSES - 3 : Runtime::MAX_CLASSES - 2
         intervals = [] #: Array[u32]
         if keys.empty?
           intervals = intervals_of(sets, codes)
@@ -90,7 +85,7 @@ module Naraku
         num_codes = classes.max + 1 #: u32
         num = loose ? num_codes + 3 : num_codes + 2
 
-        newline = (intervals.bsearch_index { it > NEWLINE } || intervals.size) - 1
+        newline = (intervals.bsearch_index { it > Runtime::NEWLINE } || intervals.size) - 1
         final_newline = loose ? num_codes + 2 : classes[newline]
         [num, num_codes, num_codes + 1, final_newline, merge(intervals, classes).flatten]
       end
@@ -385,7 +380,7 @@ module Naraku
 
           code = upcoming
         end
-        return [0] if classes.size > MAX_CLASSES - 2
+        return [0] if classes.size > Runtime::MAX_CLASSES - 2
 
         base[0] = classes.size
         base

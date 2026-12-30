@@ -12,6 +12,13 @@
 #include <naraku/match_options.h>
 #include <naraku/syntax.h>
 
+/** The arrays borrow their items from `result`. */
+nk_error_t ink_flat_arrays_of(
+  const nk_parse_result_t* result,
+  ink_flat_node_array_t* out_nodes,
+  ink_flat_class_expr_array_t* out_exprs
+);
+
 /** The flat nodes of a parse result without an error, in arrays of `arena` that share their items. */
 void ink_flat_nodes_of(
   ink_compiler_t* compiler,
@@ -35,23 +42,25 @@ typedef struct {
   size_t program_tail_size;
 } ink_compile_options_t;
 
-/**
- * Whether the single-walk compile may take a pattern of `settings` in
- * `enc`.
- */
-bool ink_single_walk_allowed(const ink_pipeline_settings_t* settings, const nk_encoding_t* enc);
+typedef struct {
+  const nk_parse_result_t* result;
+  const nk_encoding_t* enc;
+  const ink_compile_options_t* options;
+  ink_pipeline_settings_t settings;
+} ink_compile_input_t;
+
+ink_compile_input_t
+ink_compile_input(const nk_parse_result_t* result, const nk_encoding_t* enc, const ink_compile_options_t* options);
 
 /**
- * The program of the single-walk compile of `result`, as `ink_program_of`,
+ * The program of the single-walk compile of `input`, as `ink_program_of`,
  * and the warnings of its checks if `out_warnings` is not NULL;
  * `*out_program` is NULL if the single-walk compile does not take the
  * pattern, and then `*out_untaken` (if `out_untaken` is not NULL) is whether
  * it takes it in no encoding.
  */
 nk_error_t ink_single_walk_program(
-  const nk_parse_result_t* result,
-  const nk_encoding_t* enc,
-  const ink_compile_options_t* options,
+  const ink_compile_input_t* input,
   nk_parser_warning_t** out_warnings,
   size_t* out_num_warnings,
   bool* out_untaken,
@@ -93,22 +102,13 @@ nk_error_t ink_program_of_tree_lowering(
   nk_program_t** out
 );
 
-/** The settings of the compile of `result` with `options`. */
-ink_pipeline_settings_t ink_compile_settings_of(const nk_parse_result_t* result, const ink_compile_options_t* options);
-
-/**
- * The program of the flat nodes of `result`, in the first of the arenas of
- * `compiler`, after `Pipeline.check`; the arenas are freed. The caller frees
- * the program with `nk_program_free`.
- */
-nk_program_t* ink_program_of_flat_nodes(
+/** Compile the flat nodes in `ink_compiler_run`. Pass false for `check` only for an already checked pattern. */
+nk_error_t ink_compile_flat_nodes(
   ink_compiler_t* compiler,
-  const nk_parse_result_t* result,
-  ink_flat_node_array_t* nodes,
-  ink_flat_class_expr_array_t* exprs,
-  const nk_encoding_t* enc,
+  const ink_compile_input_t* input,
   nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options
+  bool check,
+  nk_program_t** out_prog
 );
 
 /**

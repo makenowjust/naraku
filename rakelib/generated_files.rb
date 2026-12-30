@@ -82,18 +82,20 @@ module GeneratedFiles
     results = {}
     until queue.empty? && running.empty?
       while running.size < workers && (group = queue.shift)
+        path = result_path(group)
+        FileUtils.rm_f(path)
         pid = fork do
-          File.binwrite(result_path(group), Marshal.dump(run_group(group, out_of)))
+          File.binwrite(path, Marshal.dump(run_group(group, out_of)))
           exit!(0)
         rescue Exception # rubocop:disable Lint/RescueException
           exit!(1)
         end
         running[pid] = group
       end
-      pid, = Process.wait2
+      pid, status = Process.wait2
       group = running.delete(pid)
       path = result_path(group)
-      group_results = File.exist?(path) ? Marshal.load(File.binread(path)) : {} # rubocop:disable Security/MarshalLoad
+      group_results = status.success? && File.exist?(path) ? Marshal.load(File.binread(path)) : {} # rubocop:disable Security/MarshalLoad
       FileUtils.rm_f(path)
       group.each { |job| results[job.target] = group_results.fetch(job.target, { ok: false, seconds: 0.0 }) }
     end

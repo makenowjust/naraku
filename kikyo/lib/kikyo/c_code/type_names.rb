@@ -58,7 +58,7 @@ module Kikyo
         case inner
         when Types::BOOL then '2'
         when Types::Int then Types::BOUNDS.fetch(c_type(type))[1]
-        when Types::Enum then "(#{c_type(inner)})#{inner.none}"
+        when Types::Enum then "(#{c_type(inner)})#{inner.symbols.size}"
         when Types::Bits
           words = ::Array.new(inner.words) { it == inner.width / 64 ? "UINT64_C(1) << #{inner.width % 64}" : '0' }
           "(#{c_type(inner)}){{#{words.join(', ')}}}"

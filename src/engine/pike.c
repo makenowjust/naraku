@@ -276,7 +276,7 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
     case INK_NFA_END_STRING:
       return pos == len;
     case INK_NFA_END_STRING_LOOSE:
-      return pos == len || (ink_read_char(p->s, p->ascii, str, len, pos, &clen) == INK_NEWLINE && pos + clen == len);
+      return ink_end_string_loose(p->s, p->ascii, str, len, pos);
     case INK_NFA_END_PREVIOUS_MATCH:
       return pos == p->end_of_previous_match;
     case INK_NFA_WORD_BOUNDARY:

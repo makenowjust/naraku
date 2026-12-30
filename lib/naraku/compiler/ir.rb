@@ -7,12 +7,7 @@ module Naraku
     # each other by their indices. The `kind` of an operation but `Assert` is
     # also the name of its instruction.
     # @nodoc
-    class IR # rubocop:disable Metrics/ClassLength
-      # The most units of the instructions, and of each part they refer to by
-      # indices of 24 bits. The memo locations are fewer, up to
-      # `Lowering::NO_MEMO`.
-      MAX_PARTS = 1 << 24 #: usize
-
+    class IR
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :end_previous_match
       #
@@ -25,17 +20,14 @@ module Naraku
       #   # @kikyo fields: charset_mode kind locale
       #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
       #
+      #   # @kikyo fields: fold_str fold
+      #   type folded_str = [usize, usize]
+      #
       #   # @kikyo fields: charset_mode case_fold
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
       #   # @kikyo fields: entry backward
       #   type shortest_match_contents = [usize, bool]
-      #
-      #   # @kikyo fields: set key
-      #   type builtin_set = [usize, u32]
-
-      # @kikyo skip
-      ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose end_previous_match].freeze #: Array[assertion]
 
       # ----------------------------------------------------------------------
       # Operations
@@ -282,11 +274,14 @@ module Naraku
       #           | BackRefLevelBack | BackRefLevelFold | BackRefLevelFoldBack | Keep | RepeatInit | AtomicBegin
       #           | AtomicEnd | LookBegin | LookEnd | ShortestMatchFrom | BeforeShortestMatch
 
-      # @kikyo skip
-      BACK_REFS = [
-        BackRef, BackRefBack, BackRefFold, BackRefFoldBack,
-        BackRefLevel, BackRefLevelBack, BackRefLevelFold, BackRefLevelFoldBack
-      ].freeze #: Array[Class]
+      #: (op op) -> usize?
+      def self.back_ref_groups(op)
+        case op
+        when BackRef, BackRefBack, BackRefFold, BackRefFoldBack, BackRefLevel, BackRefLevelBack, BackRefLevelFold,
+             BackRefLevelFoldBack
+          op.groups
+        end
+      end
 
       # ----------------------------------------------------------------------
       # Terminators
@@ -455,7 +450,6 @@ module Naraku
       attr_reader :strs #: Array[String]
       attr_reader :fold_strs #: Array[Array[u32]]
       attr_reader :folds #: Array[fold]
-      attr_reader :sets #: Array[Array[C::code_range]]
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
       attr_reader :repeat_sets_groups #: Array[bool]
@@ -466,15 +460,13 @@ module Naraku
       attr_accessor :num_shortest_matches #: usize
       attr_accessor :num_captures #: u32
       attr_accessor :current_region #: u32?
-      # The sets that are those of the built-in classes, with their keys.
-      attr_reader :builtin_sets #: Array[builtin_set]
 
       # @rbs @str_index: Hash[String, usize]
       # @rbs @fold_str_index: Hash[Array[u32], usize]
       # @rbs @fold_index: Hash[fold, usize]
-      # @rbs @set_index: Hash[Array[C::code_range], usize]
       # @rbs @group_list_index: Hash[Array[u32], usize]
 
+      # @rbs @char_sets: CharSetTable?
       # @rbs @pattern_length: usize
 
       #: (usize pattern_length) -> void
@@ -488,9 +480,7 @@ module Naraku
         @fold_str_index = {}
         @folds = []
         @fold_index = {}
-        @sets = []
-        @set_index = {}
-        @builtin_sets = []
+        @char_sets = nil
         @group_lists = []
         @group_list_index = {}
         @repeats = []
@@ -504,9 +494,34 @@ module Naraku
         @current_region = nil
       end
 
+      # Tree lowering writes sets directly to the program.
+      #
+      #: () -> CharSetTable
+      def char_sets
+        cached = @char_sets
+        return cached if cached
+
+        table = CharSetTable.new(@pattern_length)
+        @char_sets = table
+        table
+      end
+
+      #: (usize set) -> Array[C::code_range]
+      def ranges_for_set(set)
+        table = @char_sets
+        raise 'a set operand without a character set table' if table.nil?
+
+        table[set]
+      end
+
+      #: (usize count, usize pattern_length) -> void
+      def self.check_part_count(count, pattern_length)
+        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, pattern_length) if count > Runtime::MAX_PARTS
+      end
+
       #: (usize count) -> void
       def check_parts(count)
-        raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, @pattern_length) if count > MAX_PARTS
+        IR.check_part_count(count, @pattern_length)
       end
 
       #: (usize count) -> usize
@@ -631,33 +646,6 @@ module Naraku
       def case_fold_of(fold)
         charset_mode, kind, locale = @folds[fold]
         [charset_mode, { kind:, locale: }]
-      end
-
-      #: (Array[C::code_range] ranges) -> usize
-      def set(ranges)
-        set = @set_index.fetch(ranges, @sets.size)
-        return set if set < @sets.size
-
-        key = ranges.dup.freeze
-        set = part_index((@sets << key).size)
-        @set_index[key] = set
-        set
-      end
-
-      #: (Array[C::code_range] ranges, u32 key) -> void
-      def note_builtin(ranges, key)
-        return if @builtin_sets.any? { it[1] == key }
-
-        set = @set_index.fetch(ranges, @sets.size)
-        return if set == @sets.size || @builtin_sets.any? { it[0] == set }
-
-        @builtin_sets << [set, key]
-      end
-
-      #: (usize set) -> u32?
-      def builtin_key(set)
-        @builtin_sets.each { |s, key| return key if s == set }
-        nil
       end
 
       #: (Array[u32] nums) -> usize

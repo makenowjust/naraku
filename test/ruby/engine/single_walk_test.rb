@@ -11,7 +11,7 @@ class EngineSingleWalkTest < Minitest::Test
   ].freeze
 
   # The walk refuses the last, whose loop has a body that may be empty.
-  TAKEN = ['abc', '\A(?:[a-z]+|\d)*x?\z', 'a{0,1}b{1}', '[^\da-f]', '\w+', '(?:a?)*b'].freeze
+  TAKEN = ['abc', '\A(?:[a-z]+|\d)*x?\z', 'a{0,1}b{1}', '[^\da-f]', '\w+', '(?:a?c?)*b'].freeze
 
   def bounds(source)
     result = Naraku.parse(source.b, ENC)

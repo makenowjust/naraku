@@ -169,38 +169,36 @@ static size_t cluster_end(const reader_t* r, unsigned* state, const uint8_t* p, 
   return n;
 }
 
-// Returns a position at or before `from` where a unit of the scan forward from
-// the start of the text begins: in broken bytes, `nk_scheme_char_head` may
-// differ from it.
-static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, size_t from) {
+// Whether `nk_scheme_char_head` agrees with a forward scan even in broken bytes.
+static bool char_head_matches_forward_scan(nk_scheme_t s) {
   switch (s) {
     case NK_SCHEME_CESU_8:
     case NK_SCHEME_EUC_JP:
     case NK_SCHEME_EUC_TW:
     case NK_SCHEME_GB18030:
     case NK_SCHEME_EMACS_MULE:
-      while (from > 0 && nk_scheme_can_be_non_first_byte(s, p[from])) {
-        from--;
-      }
-      return from;
+      return false;
     default:
-      return nk_scheme_char_head(s, p, n, from);
+      return true;
   }
+}
+
+// Returns a position at or before `from` where a unit of the scan forward from
+// the start of the text begins.
+static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, size_t from) {
+  if (char_head_matches_forward_scan(s)) {
+    return nk_scheme_char_head(s, p, n, from);
+  }
+  while (from > 0 && nk_scheme_can_be_non_first_byte(s, p[from])) {
+    from--;
+  }
+  return from;
 }
 
 // Whether a unit of the scan forward from the start of the text surely begins
 // at `pos`.
 static bool unit_begins_at(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
-  switch (s) {
-    case NK_SCHEME_CESU_8:
-    case NK_SCHEME_EUC_JP:
-    case NK_SCHEME_EUC_TW:
-    case NK_SCHEME_GB18030:
-    case NK_SCHEME_EMACS_MULE:
-      return pos == 0;
-    default:
-      return nk_scheme_char_head(s, p, n, pos) == pos;
-  }
+  return char_head_matches_forward_scan(s) ? nk_scheme_char_head(s, p, n, pos) == pos : pos == 0;
 }
 
 // Returns a boundary at or before `pos` after a character whose class alone

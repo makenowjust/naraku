@@ -550,14 +550,8 @@ static VALUE class_set_reader_body(VALUE arg) {
 
 // `Pipeline.check`.
 
-static VALUE warnings_to_ruby(const ink_pattern_checks_warning_array_t* warnings) {
-  VALUE result = rb_ary_new_capa((long)warnings->len);
-  for (size_t i = 0; i < warnings->len; i++) {
-    const ink_pattern_checks_warning_t* warning = &warnings->items[i];
-    VALUE values[] = {INT2FIX(warning->warning), SIZET2NUM(warning->offset), SIZET2NUM(warning->length)};
-    rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
-  }
-  return result;
+static VALUE warnings_to_ruby(const ink_parser_warning_array_t* warnings) {
+  return naraku_c_parser_warnings_new(warnings->items, warnings->len);
 }
 
 // `IR` and `Alphabet`.
@@ -910,9 +904,10 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     VALUE values[] = {INT2FIX(fold->charset_mode), INT2FIX(fold->kind), INT2FIX(fold->locale)};
     rb_ary_push(folds, rb_ary_new_from_values(3, values));
   }
-  VALUE sets = rb_ary_new_capa((long)ir->sets.len);
-  for (size_t i = 0; i < ir->sets.len; i++) {
-    rb_ary_push(sets, ranges_to_ruby(ir->sets.items[i]));
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, ir);
+  VALUE sets = rb_ary_new_capa((long)table->sets.len);
+  for (size_t i = 0; i < table->sets.len; i++) {
+    rb_ary_push(sets, ranges_to_ruby(table->sets.items[i]));
   }
   VALUE repeats = rb_ary_new_capa((long)ir->repeats.len);
   for (size_t i = 0; i < ir->repeats.len; i++) {
@@ -935,9 +930,9 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
   for (size_t i = 0; i < ir->group_lists.len; i++) {
     rb_ary_push(group_lists, codes_to_ruby(ir->group_lists.items[i]));
   }
-  VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets.len);
-  for (size_t i = 0; i < ir->builtin_sets.len; i++) {
-    const ink_ir_builtin_set_t* builtin = &ir->builtin_sets.items[i];
+  VALUE builtin_sets = rb_ary_new_capa((long)table->builtin_sets.len);
+  for (size_t i = 0; i < table->builtin_sets.len; i++) {
+    const ink_char_set_table_builtin_set_t* builtin = &table->builtin_sets.items[i];
     rb_ary_push(builtin_sets, rb_assoc_new(SIZET2NUM(builtin->set), UINT2NUM(builtin->key)));
   }
   VALUE values[] = {
@@ -990,6 +985,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
   Check_Type(calls, T_ARRAY);
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir, 0);
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, &ir);
   VALUE results = rb_ary_new_capa(RARRAY_LEN(calls));
   for (long i = 0; i < RARRAY_LEN(calls); i++) {
     VALUE entry = rb_ary_entry(calls, i);
@@ -1029,11 +1025,11 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
       };
       index = ink_ir_fold(compiler, arena, &ir, fold);
       result = SIZET2NUM(index);
-    } else if (name == rb_intern("set")) {
-      index = ink_ir_set(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a));
+    } else if (name == rb_intern("register")) {
+      index = ink_char_set_table_register(compiler, arena, table, ranges_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);
     } else if (name == rb_intern("note_builtin")) {
-      ink_ir_note_builtin(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a), code_from_ruby(b));
+      ink_char_set_table_note_builtin(compiler, arena, table, ranges_from_ruby(compiler, arena, a), code_from_ruby(b));
     } else if (name == rb_intern("group_list")) {
       index = ink_ir_group_list(compiler, arena, &ir, codes_from_ruby(compiler, arena, a));
       result = SIZET2NUM(index);
@@ -1091,6 +1087,9 @@ static uint32_t nfa_op_from_ruby(VALUE value) {
   return op;
 }
 
+static ink_absence_t absence_get(VALUE value);
+static VALUE absence_new(const ink_absence_t* value);
+
 static VALUE nfa_state_to_ruby(const ink_nfa_state_t* state) {
   VALUE h = rb_hash_new();
   rb_hash_aset(h, ID2SYM(rb_intern("op")), UINT2NUM(state->op));
@@ -1142,11 +1141,12 @@ static VALUE alphabet_body(VALUE arg) {
   Check_Type(states_ary, T_ARRAY);
   ink_ir_t ir;
   ink_ir_init(compiler, arena, &ir, 0);
+  ink_char_set_table_t* table = ink_ir_char_sets(compiler, arena, &ir);
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
     ink_code_range_array_array_push(
       compiler,
       arena,
-      &ir.sets,
+      &table->sets,
       ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i))
     );
   }
@@ -1157,23 +1157,23 @@ static VALUE alphabet_body(VALUE arg) {
   for (long i = 0; i < RARRAY_LEN(states_ary); i++) {
     ink_nfa_state_array_push(compiler, arena, states, nfa_state_from_ruby(rb_ary_entry(states_ary, i)));
   }
+  // Each set index in `CharSetTable#builtin_sets` refers to an entry in `sets`.
   VALUE builtin_sets = call->args[3];
   Check_Type(builtin_sets, T_ARRAY);
   for (long i = 0; i < RARRAY_LEN(builtin_sets); i++) {
     VALUE builtin = rb_ary_entry(builtin_sets, i);
     Check_Type(builtin, T_ARRAY);
-    ink_ir_builtin_set_t item = {
+    ink_char_set_table_builtin_set_t item = {
       .set = size_from_ruby(rb_ary_entry(builtin, 0)),
       .key = code_from_ruby(rb_ary_entry(builtin, 1)),
     };
-    ink_ir_builtin_set_array_push(compiler, arena, &ir.builtin_sets, item);
+    ink_char_set_table_builtin_set_array_push(compiler, arena, &table->builtin_sets, item);
   }
   ink_alphabet_classes_optional_t classes =
     ink_alphabet_of(compiler, arena, &ir, states, naraku_encoding_get(call->args[4]), call->encoding_cache);
   return classes_to_ruby(classes);
 }
 
-// The sets of `builtin_sets` (`IR#builtin_sets`) are those of `sets`.
 static VALUE byte_set_to_ruby(ink_first_bytes_byte_set_t bits) {
   size_t words = sizeof(bits.words) / sizeof(bits.words[0]);
   return rb_integer_unpack(
@@ -1352,14 +1352,12 @@ static VALUE automaton_body(VALUE arg) {
   VALUE absences_value = Qnil;
   if (ir.num_shortest_matches > 0) {
     ink_automaton_absences_t absences = ink_automaton_absences(compiler, arena, &automaton);
-    VALUE flags = rb_ary_new_capa((long)absences.absences->len);
+    VALUE entries = rb_ary_new_capa((long)absences.absences->len);
     for (size_t i = 0; i < absences.absences->len; i++) {
-      const ink_automaton_absence_t* absence = &absences.absences->items[i];
-      VALUE values[] = {UINT2NUM(absence->flags), UINT2NUM(absence->unanchored), UINT2NUM(absence->reverse)};
-      rb_ary_push(flags, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+      rb_ary_push(entries, absence_new(&absences.absences->items[i]));
     }
     VALUE values[] = {
-      flags,
+      entries,
       nfa_states_to_ruby(absences.forward_states),
       nfa_states_to_ruby(absences.backward_states),
       classes_to_ruby(absences.alphabet),
@@ -1408,19 +1406,25 @@ static VALUE memo_locations_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
+static ink_memo_locations_dep_t memo_dep_from_ruby(VALUE dep, bool checked) {
+  if (checked) {
+    Check_Type(dep, T_ARRAY);
+  }
+  VALUE kind = rb_ary_entry(dep, 0);
+  VALUE index = rb_ary_entry(dep, 1);
+  return (ink_memo_locations_dep_t){
+    .kind = (ink_memo_dep_kind_t)(checked ? code_from_ruby(kind) : NUM2UINT(kind)),
+    .index = checked ? size_from_ruby(index) : NUM2SIZET(index),
+    .radix = NUM2ULL(rb_ary_entry(dep, 2)),
+  };
+}
+
 static ink_memo_locations_dep_array_t*
 memo_deps_from_ruby(ink_compiler_t* compiler, ink_arena_t* arena, VALUE deps_ary) {
   Check_Type(deps_ary, T_ARRAY);
   ink_memo_locations_dep_array_t* deps = ink_memo_locations_dep_array_new(compiler, arena);
   for (long i = 0; i < RARRAY_LEN(deps_ary); i++) {
-    VALUE dep = rb_ary_entry(deps_ary, i);
-    Check_Type(dep, T_ARRAY);
-    ink_memo_locations_dep_t value = {
-      .kind = code_from_ruby(rb_ary_entry(dep, 0)),
-      .index = size_from_ruby(rb_ary_entry(dep, 1)),
-      .radix = NUM2ULL(rb_ary_entry(dep, 2)),
-    };
-    ink_memo_locations_dep_array_push(compiler, arena, deps, value);
+    ink_memo_locations_dep_array_push(compiler, arena, deps, memo_dep_from_ruby(rb_ary_entry(deps_ary, i), true));
   }
   return deps;
 }
@@ -1456,27 +1460,12 @@ static VALUE prefilter_body(VALUE arg) {
   if (units) {
     ink_first_bytes_init(compiler, arena, &first_units, &ir, enc, call->encoding_cache, true);
   }
-  ink_prefilter_fields_t fields =
-    ink_prefilter_of(compiler, arena, &ir, enc, &first_bytes, units ? &first_units : NULL);
-  VALUE values[] = {
-    UINT2NUM(fields.kind),
-    UINT2NUM(fields.str),
-    UINT2NUM(fields.offset),
-    UINT2NUM(fields.offset2),
-    UINT2NUM(fields.min_distance),
-    UINT2NUM(fields.max_distance),
-    UINT2NUM(fields.flags),
-    UINT2NUM(fields.head),
-    UINT2NUM(fields.min_len),
-    UINT2NUM(fields.max_to_end),
-    UINT2NUM(fields.max_reach),
-  };
+  ink_prefilter_t fields = ink_prefilter_of(compiler, arena, &ir, enc, &first_bytes, units ? &first_units : NULL);
   VALUE strs = rb_ary_new_capa((long)ir.strs.len);
   for (size_t i = 0; i < ir.strs.len; i++) {
     rb_ary_push(strs, bytes_to_ruby(ir.strs.items[i]));
   }
-  VALUE result[] = {rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values), strs};
-  return rb_ary_new_from_values((long)(sizeof(result) / sizeof(result[0])), result);
+  return rb_assoc_new(naraku_internal_prefilter_new(&fields), strs);
 }
 
 // The generated options reader keeps the optional records beside their pointers.
@@ -1724,7 +1713,7 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
   }
   out->folds = (ink_ir_fold_array_t){.items = fold_items, .len = num_folds, .cap = num_folds};
 
-  VALUE sets = field(ir, "sets");
+  VALUE sets = field(field(ir, "char_sets"), "sets");
   size_t num_sets = array_len(sets);
   ink_code_range_array_t* set_arrays = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t));
   ink_code_range_array_t** set_items = lowered_room(keep, num_sets, sizeof(ink_code_range_array_t*));
@@ -1742,7 +1731,8 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
     set_arrays[i] = (ink_code_range_array_t){.items = items, .len = n, .cap = n};
     set_items[i] = &set_arrays[i];
   }
-  out->sets = (ink_code_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
+  out->char_sets = lowered_room(keep, 1, sizeof(ink_char_set_table_t));
+  out->char_sets->sets = (ink_code_range_array_array_t){.items = set_items, .len = num_sets, .cap = num_sets};
 
   VALUE repeats = field(ir, "repeats");
   size_t num_repeats = array_len(repeats);
@@ -1760,22 +1750,6 @@ static void ir_from_ruby(VALUE ir, VALUE keep, ink_ir_t* out) {
   out->num_looks = NUM2SIZET(field(ir, "num_looks"));
   out->num_shortest_matches = NUM2SIZET(field(ir, "num_shortest_matches"));
   out->num_captures = NUM2UINT(field(ir, "num_captures"));
-}
-
-static ink_prefilter_fields_t prefilter_fields_from_ruby(VALUE fields) {
-  return (ink_prefilter_fields_t){
-    .kind = NUM2UINT(rb_ary_entry(fields, 0)),
-    .str = NUM2UINT(rb_ary_entry(fields, 1)),
-    .offset = NUM2UINT(rb_ary_entry(fields, 2)),
-    .offset2 = NUM2UINT(rb_ary_entry(fields, 3)),
-    .min_distance = NUM2UINT(rb_ary_entry(fields, 4)),
-    .max_distance = NUM2UINT(rb_ary_entry(fields, 5)),
-    .flags = (ink_prefilter_flag_t)NUM2UINT(rb_ary_entry(fields, 6)),
-    .head = NUM2UINT(rb_ary_entry(fields, 7)),
-    .min_len = NUM2UINT(rb_ary_entry(fields, 8)),
-    .max_to_end = NUM2UINT(rb_ary_entry(fields, 9)),
-    .max_reach = NUM2UINT(rb_ary_entry(fields, 10)),
-  };
 }
 
 static ink_lowering_memoization_t memo_from_ruby(VALUE memo, VALUE keep) {
@@ -1802,12 +1776,7 @@ static ink_lowering_memoization_t memo_from_ruby(VALUE memo, VALUE keep) {
   ink_memo_locations_dep_array_t* dep_array = lowered_room(keep, 1, sizeof(ink_memo_locations_dep_array_t));
   ink_memo_locations_dep_t* dep_items = lowered_room(keep, num_deps, sizeof(ink_memo_locations_dep_t));
   for (size_t i = 0; i < num_deps; i++) {
-    VALUE dep = rb_ary_entry(deps, (long)i);
-    dep_items[i] = (ink_memo_locations_dep_t){
-      .kind = NUM2UINT(rb_ary_entry(dep, 0)),
-      .index = NUM2SIZET(rb_ary_entry(dep, 1)),
-      .radix = NUM2ULL(rb_ary_entry(dep, 2)),
-    };
+    dep_items[i] = memo_dep_from_ruby(rb_ary_entry(deps, (long)i), false);
   }
   *dep_array = (ink_memo_locations_dep_array_t){.items = dep_items, .len = num_deps, .cap = num_deps};
   return (ink_lowering_memoization_t){
@@ -1841,17 +1810,12 @@ static ink_automaton_absences_optional_t absences_from_ruby(VALUE absences, VALU
   }
   VALUE list = rb_ary_entry(absences, 0);
   size_t n = array_len(list);
-  ink_automaton_absence_array_t* array = lowered_room(keep, 1, sizeof(ink_automaton_absence_array_t));
-  ink_automaton_absence_t* items = lowered_room(keep, n, sizeof(ink_automaton_absence_t));
+  ink_absence_array_t* array = lowered_room(keep, 1, sizeof(ink_absence_array_t));
+  ink_absence_t* items = lowered_room(keep, n, sizeof(ink_absence_t));
   for (size_t i = 0; i < n; i++) {
-    VALUE absence = rb_ary_entry(list, (long)i);
-    items[i] = (ink_automaton_absence_t){
-      .flags = (ink_absence_flag_t)NUM2UINT(rb_ary_entry(absence, 0)),
-      .unanchored = NUM2UINT(rb_ary_entry(absence, 1)),
-      .reverse = NUM2UINT(rb_ary_entry(absence, 2)),
-    };
+    items[i] = absence_get(rb_ary_entry(list, (long)i));
   }
-  *array = (ink_automaton_absence_array_t){.items = items, .len = n, .cap = n};
+  *array = (ink_absence_array_t){.items = items, .len = n, .cap = n};
   return (ink_automaton_absences_optional_t){
     .present = true,
     .value = {
