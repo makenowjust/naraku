@@ -55,6 +55,7 @@ Notes:
 - `irregular` has words and gaps of lengths that branch prediction cannot learn.
 - `match/iter/run` has runs of the lengths around which the reading changes.
 - `match/groups/memo` is named after the hits of the memo table, and none of its inputs match.
+- `match/backward/long` goes back through about 4 KB, and `tries` fails often enough to continue with the DFA.
 
 ## Time
 

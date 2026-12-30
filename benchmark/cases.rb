@@ -80,7 +80,6 @@ module NarakuBenchmark
       add('match/exists/year', 'exists', '\d{4}', 'released on 2026-12-19 at noon', 12...16)
       add('match/groups/capture', 'groups', '(\w+)@(\w+)', 'alice@example', 0...13)
       add('match/groups/at-zero', 'groups', '[a-zA-Z0-9_]+', 'aB1_' * 64, 0...256, last_start: 0)
-      add('match/backward/digits', 'backward', '\d+', 'abc 123 def 456!', 14...15)
       add('match/groups/non-one-pass', 'groups', '(a+)*[b-z]', 'a' * 128)
       add('match/groups/failed-first', 'groups', '([a-z]+):(\d+)', 'bad:x good:12', 6...13)
       add('match/groups/grapheme', 'groups', '\X+', "e\u0301" * 64, 0...192)
@@ -139,6 +138,22 @@ module NarakuBenchmark
       add('match/iter/prefilter/separator-digit', 'iter', '[\s,]+\d', text, 8192)
     end
 
+    # The search goes back from the end, so a match near the start of a long string is far from it.
+    def backward_matches
+      add('match/backward/digits', 'backward', '\d+', 'abc 123 def 456!', 14...15)
+      add('match/backward/separator', 'backward', '/', 'app/models/post.rb', 10...11)
+      add('match/backward/extension', 'backward', '(\w+)\.(\w+)\z', 'app/models/post.rb', 14...18)
+      date = '(\d{4})-(\d\d)-(\d\d)'
+      add('match/backward/date/hit', 'backward', date, 'released on 2026-12-19 at noon', 12...22)
+      add('match/backward/date/miss', 'backward', date, 'released on 2026-xx-19 at noon')
+      add('match/backward/unicode', 'backward', '\p{Han}+', '犬夜叉と奈落のはなし', 15...18)
+      text = 'hello world foo bar baz qux ' * 146
+      add('match/backward/long/literal', 'backward', 'needle', "needle #{text}", 0...6)
+      add('match/backward/long/miss', 'backward', '\d+', text)
+      # Each word is tried, up to the number of tries after which the DFA takes over.
+      add('match/backward/long/tries', 'backward', '[a-z]+\d', "key1 #{text}", 2...4)
+    end
+
     # Patterns and lengths of strings that are common in runs of Rails, Mail, RDoc, RuboCop and the standard library.
     def usual_matches
       add('match/exists/usual/blank', 'exists', '\A[[:space:]]*\z', 'hello')
@@ -192,6 +207,7 @@ module NarakuBenchmark
       backreferences
       long_matches
       series
+      backward_matches
       usual_matches
       scanner_matches
       runs
