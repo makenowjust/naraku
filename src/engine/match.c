@@ -1126,6 +1126,19 @@ static INK_NOINLINE nk_error_t match_from_end(
       return NK_SUCCESS;
     }
     size_t last = ink_prefilter_last(prog, len, last_start);
+    // The DFA reads back from the end up to the head of the match, which a string without the needle makes the whole
+    // string; one search back from the end tells that no match is there, and finds the last needle at once if there is
+    // one.
+    const ink_prefilter_kind_t kind = prog->prefilter.kind;
+    if (kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS) {
+      ink_prefilter_cursor_t cursor;
+      if (ink_prefilter_begin(prog, len, last_start, &state->interrupt, &cursor)) {
+        size_t needle = ink_needle_find_back(prog, &cursor, str, len, SIZE_MAX);
+        if (cursor.err != NK_SUCCESS || needle == SIZE_MAX || needle < start) {
+          return cursor.err;
+        }
+      }
+    }
     err = ink_dfa_from_end(prog, cache, state, str, len, start, last, &begin, &result);
   }
   if (err != NK_SUCCESS || result == INK_DFA_NO_MATCH) {
