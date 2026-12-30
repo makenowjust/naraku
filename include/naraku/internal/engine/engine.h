@@ -215,6 +215,11 @@ typedef enum {
   INK_PREFILTER_HEAD_BY_UNITS = 1U << 5,
   /** Each literal of `INK_PREFILTER_LITERALS` is a byte of its length and as many sets, each a bitmap of 32 bytes. */
   INK_PREFILTER_SET_LITERALS = 1U << 6,
+  /**
+   * With `INK_PREFILTER_NEXT_LINE`: the matching begins with `.*` that reads the newline too, after `^`. If it fails
+   * from a position that begins a line, it fails from each one after it.
+   */
+  INK_PREFILTER_ONCE_FROM_LINE = 1U << 7,
 } ink_prefilter_flag_t;
 
 typedef enum {

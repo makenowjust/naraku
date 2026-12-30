@@ -993,6 +993,13 @@ static nk_error_t line_tries(
     if (err != NK_SUCCESS || !*done || *matched) {
       return err;
     }
+    // After `^.*`, a try that fails at the head of a line has read each later position already.
+    if (
+      (prog->prefilter.flags & INK_PREFILTER_ONCE_FROM_LINE) != 0 &&
+      ink_line_head_at(prog, prog->enc->scheme, ascii, str, len, *pos)
+    ) {
+      return NK_SUCCESS;
+    }
     *pos = ink_next_line(prog, &cursor, prog->enc->scheme, ascii, str, len, *pos);
     if (*pos == SIZE_MAX) {
       return cursor.err;

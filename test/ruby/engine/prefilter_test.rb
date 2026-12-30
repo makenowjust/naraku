@@ -45,7 +45,8 @@ module EnginePrefilterTest
     '.*foo' => 'literal 0.. head next_line min=3',
     '.*?foo' => 'literal 0.. head next_line min=3',
     '(?m).*foo' => 'literal 0.. once min=3',
-    '(?m)^.*foo' => 'literal 0.. line_head next_line min=3',
+    '(?m)^.*foo' => 'literal 0.. line_head next_line once_from_line min=3',
+    '(?m)^(.*)foo' => 'literal 0.. line_head next_line once_from_line min=3',
     '(.*)x\1' => 'literal 0.. head min=1',
     '\b.*foo' => 'literal 0.. head min=3',
     'abc\z' => 'literal 0 min=3 end=3',
@@ -71,7 +72,7 @@ module EnginePrefilterTest
     '.{0,2}(Tom|Sawyer)' => 'literals 0..8 head min=3',
     '([A-Za-z]awyer|[A-Za-z]inn)\s' => 'literals 1 head min=5',
   }.freeze
-  FLAGS = %i[head line_head next_line once loop_before_needle head_by_units set_literals].freeze
+  FLAGS = %i[head line_head next_line once once_from_line loop_before_needle head_by_units set_literals].freeze
 
   # The formats of `pack` for the units of the schemes of 16 and 32-bit units.
   UNITS = {
@@ -144,6 +145,7 @@ module EnginePrefilterTest
     [UTF_8, '(?m).*foo', %W[a\nbfoo fo]],
     [UTF_8, '^.*foo', %W[afoo\nbfoo x\nfoo]],
     [UTF_8, '(?m)^.*foo', %W[ab\nfoo foo\nfoo]],
+    [UTF_8, '(?m)^(.*)foo', %W[ab\nfoo a\nb\nfo foo\nfoo x\n\n\nfoo]],
     [UTF_8, '(.*)x\1', %W[abxab ab\nbxb axbx]],
     [UTF_8, '.*a|.*b', %W[xa\nb \nb]],
     [UTF_8, '\b.*foo', ['a foo', '!foo']],
@@ -295,6 +297,28 @@ module EnginePrefilterTest
         end
         expected, actual = [vm, dfa].map { it.matches(bytes, enc).map(&:to_a) }
         assert_equal expected, actual, "the matches of /#{pattern}/ in #{bytes.inspect[0, 80]} (#{enc.name})"
+      end
+    end
+  end
+
+  # After `^.*` that reads the newline too, a try that fails at the head of a line has read each later line already, so
+  # the matching stops there; a try at a position that does not begin a line fails by `^` alone and says nothing.
+  def test_dot_star_after_line_head_stops_after_a_failed_line
+    lines = "foo bar\n" * 4000
+    strings = ["abc\nzzz", "abc\nxzzz", "ab\ncd\nzzz", "ab\ncd\nzz", "x\n", 'zzz', "\nzzz", "a\n\n\nzzz", lines, "#{lines}zzz"]
+    %w[^.*zzz ^(.*)zzz ^.*zzz$].each do |pattern|
+      regexp = new_regexp(pattern.b, UTF_8, dot_allows_newline: true)
+      strings.each do |string|
+        bytes = string.b
+        starts = bytes.bytesize > 100 ? [0, 1, bytes.bytesize - 5] : (0..bytes.bytesize).to_a
+        starts.each do |start|
+          regexp.engine = :backtrack
+          want = regexp.search(bytes, UTF_8, start)&.to_a
+          %i[auto pike dfa].each do |engine|
+            regexp.engine = engine
+            assert_equal [want], [regexp.search(bytes, UTF_8, start)&.to_a], "/#{pattern}/ at #{start} in #{bytes.inspect[0, 40]} (#{engine})"
+          end
+        end
       end
     end
   end

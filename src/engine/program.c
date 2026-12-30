@@ -311,7 +311,8 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
                                      INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
-                                     INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS;
+                                     INK_PREFILTER_HEAD_BY_UNITS | INK_PREFILTER_SET_LITERALS |
+                                     INK_PREFILTER_ONCE_FROM_LINE;
   if ((pf->flags & ~flags) != 0) {
     return false;
   }
