@@ -6,12 +6,12 @@
 <g text-anchor="end"><text x="690" y="30">BASE</text><text x="837" y="30">HEAD</text><text x="975" y="30">RATIO</text></g></g>
 <g transform="translate(0 48)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">warnings/10000</text>
-<polyline points="529.4,12.0 540.0,20.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="20.1" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">259.84 µs</text><text x="837" y="37">204.30 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.785</text></g></g>
+<polyline points="441.0,12.0 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.5 486.0,29.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,34.6 540.0,34.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="34.6" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">241.36 µs</text><text x="837" y="37">241.35 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.001</text></g></g>
 <g transform="translate(0 110)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">warnings/40000</text>
-<polyline points="529.4,12.0 540.0,19.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="19.9" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">1040.67 µs</text><text x="837" y="37">824.19 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.790</text></g></g>
+<polyline points="441.0,12.0 450.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.4 486.0,29.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,34.4 540.0,34.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="34.5" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">980.16 µs</text><text x="837" y="37">979.58 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 </g></svg>

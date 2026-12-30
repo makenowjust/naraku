@@ -6,122 +6,122 @@
 <g text-anchor="end"><text x="690" y="30">BASE</text><text x="837" y="30">HEAD</text><text x="975" y="30">RATIO</text></g></g>
 <g transform="translate(0 48)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">read-ahead/5000</text>
-<polyline points="529.4,12.0 540.0,30.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="30.9" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">1015.36 µs</text><text x="837" y="37">510.53 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.502</text></g></g>
+<polyline points="441.0,14.2 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,13.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,29.0 540.0,28.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="28.9" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">585.56 µs</text><text x="837" y="37">588.38 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.006</text></g></g>
 <g transform="translate(0 110)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">read-ahead/40000</text>
-<polyline points="529.4,12.0 540.0,31.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="31.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">8.18 ms</text><text x="837" y="37">4.09 ms</text>
-<text x="975" y="37" fill="#5fe2bc">0.501</text></g></g>
+<polyline points="441.0,14.4 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,13.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,29.2 540.0,29.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="29.2" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">4.68 ms</text><text x="837" y="37">4.68 ms</text>
+<text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 172)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">words/ascii</text>
-<polyline points="529.4,12.0 540.0,12.4" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.4" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">141.35 µs</text><text x="837" y="37">139.83 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.993</text></g></g>
+<polyline points="441.0,12.2 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.3 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.9 540.0,12.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.7" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">150.89 µs</text><text x="837" y="37">151.71 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.006</text></g></g>
 <g transform="translate(0 234)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">words/russian</text>
-<polyline points="529.4,12.0 540.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">437.43 µs</text><text x="837" y="37">437.38 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.998</text></g></g>
+<polyline points="441.0,12.2 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.5 540.0,12.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.6" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">465.79 µs</text><text x="837" y="37">464.77 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.997</text></g></g>
 <g transform="translate(0 296)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">words/japanese</text>
-<polyline points="529.4,12.0 540.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.3" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">466.10 µs</text><text x="837" y="37">462.73 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.992</text></g></g>
+<polyline points="441.0,12.1 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.4 540.0,12.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.5" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">497.43 µs</text><text x="837" y="37">496.84 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.999</text></g></g>
 <g transform="translate(0 358)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">spaces</text>
-<polyline points="529.4,12.0 540.0,12.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.6" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">138.42 µs</text><text x="837" y="37">136.40 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.988</text></g></g>
+<polyline points="441.0,12.0 450.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.3 540.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.2" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">147.45 µs</text><text x="837" y="37">147.83 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.001</text></g></g>
 <g transform="translate(0 420)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/space-digit</text>
-<polyline points="529.4,12.0 540.0,16.8" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="16.8" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">697.22 µs</text><text x="837" y="37">608.53 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.873</text></g></g>
+<polyline points="441.0,14.1 450.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,17.4 540.0,17.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.5" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">661.70 µs</text><text x="837" y="37">660.08 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.996</text></g></g>
 <g transform="translate(0 482)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/space-word</text>
-<polyline points="529.4,12.0 540.0,13.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.2" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">1.76 ms</text><text x="837" y="37">1.70 ms</text>
-<text x="975" y="37" fill="#edf3fa">0.967</text></g></g>
+<polyline points="441.0,12.0 450.0,12.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.7 486.0,12.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,14.3 540.0,14.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="14.6" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">1.74 ms</text><text x="837" y="37">1.73 ms</text>
+<text x="975" y="37" fill="#edf3fa">0.993</text></g></g>
 <g transform="translate(0 544)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/space-capital</text>
-<polyline points="529.4,12.0 540.0,15.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="15.9" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">401.44 µs</text><text x="837" y="37">360.05 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.894</text></g></g>
+<polyline points="441.0,12.0 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.4 486.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,16.5 540.0,16.4" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="16.4" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">382.99 µs</text><text x="837" y="37">384.78 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.997</text></g></g>
 <g transform="translate(0 606)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/digit-space/hit/32</text>
-<polyline points="529.4,12.0 540.0,17.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">681.35 µs</text><text x="837" y="37">592.17 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.870</text></g></g>
+<polyline points="441.0,13.9 450.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,17.8 540.0,17.8" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.8" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">639.10 µs</text><text x="837" y="37">638.62 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 668)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/digit-space/miss/32</text>
-<polyline points="529.4,12.0 540.0,20.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="20.1" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">15.60 µs</text><text x="837" y="37">12.27 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.786</text></g></g>
+<polyline points="441.0,12.0 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,19.4 540.0,19.4" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="19.4" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">8.71 µs</text><text x="837" y="37">8.71 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.998</text></g></g>
 <g transform="translate(0 730)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/digit-space/hit/1024</text>
-<polyline points="529.4,12.0 540.0,17.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.7" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">35.97 µs</text><text x="837" y="37">30.55 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.850</text></g></g>
+<polyline points="441.0,12.9 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,18.3 540.0,18.4" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="18.4" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">28.47 µs</text><text x="837" y="37">28.40 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.996</text></g></g>
 <g transform="translate(0 792)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/digit-space/miss/1024</text>
-<polyline points="529.4,12.0 540.0,20.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="20.1" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">15.62 µs</text><text x="837" y="37">12.29 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.785</text></g></g>
+<polyline points="441.0,12.0 450.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,19.4 540.0,19.4" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="19.4" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">8.73 µs</text><text x="837" y="37">8.73 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 854)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">prefilter/separator-digit</text>
-<polyline points="529.4,12.0 540.0,16.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="16.6" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">697.66 µs</text><text x="837" y="37">612.33 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.878</text></g></g>
+<polyline points="441.0,14.2 450.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,17.2 540.0,17.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.3" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">666.10 µs</text><text x="837" y="37">664.44 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.999</text></g></g>
 <g transform="translate(0 916)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">usual/newlines</text>
-<polyline points="529.4,12.0 540.0,13.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.7" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">23.56 ns</text><text x="837" y="37">22.53 ns</text>
-<text x="975" y="37" fill="#edf3fa">0.959</text></g></g>
+<polyline points="441.0,12.0 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,13.3 540.0,13.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.3" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">26.51 ns</text><text x="837" y="37">26.52 ns</text>
+<text x="975" y="37" fill="#edf3fa">1.002</text></g></g>
 <g transform="translate(0 978)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">usual/separator</text>
-<polyline points="529.4,12.0 540.0,17.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="17.3" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">213.82 ns</text><text x="837" y="37">183.88 ns</text>
-<text x="975" y="37" fill="#5fe2bc">0.860</text></g></g>
+<polyline points="441.0,12.1 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,12.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,15.9 540.0,15.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="15.9" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">196.51 ns</text><text x="837" y="37">196.46 ns</text>
+<text x="975" y="37" fill="#edf3fa">0.999</text></g></g>
 <g transform="translate(0 1040)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">words/irregular</text>
-<polyline points="529.4,12.0 540.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.3" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">50.17 µs</text><text x="837" y="37">49.73 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.982</text></g></g>
+<polyline points="441.0,12.0 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.4 540.0,12.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.5" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">52.35 µs</text><text x="837" y="37">52.19 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.997</text></g></g>
 <g transform="translate(0 1102)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">spaces/irregular</text>
-<polyline points="529.4,12.0 540.0,13.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">54.22 µs</text><text x="837" y="37">52.74 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.978</text></g></g>
+<polyline points="441.0,12.3 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.0 486.0,12.7" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.2 540.0,12.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.6" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">56.48 µs</text><text x="837" y="37">55.81 µs</text>
+<text x="975" y="37" fill="#edf3fa">0.994</text></g></g>
 <g transform="translate(0 1164)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/4</text>
-<polyline points="529.4,12.0 540.0,14.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="14.0" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">30.92 µs</text><text x="837" y="37">29.28 µs</text>
-<text x="975" y="37" fill="#5fe2bc">0.948</text></g></g>
+<polyline points="441.0,12.0 450.0,12.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,13.4 540.0,13.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.1" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">31.34 µs</text><text x="837" y="37">31.63 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.008</text></g></g>
 <g transform="translate(0 1226)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/15</text>
-<polyline points="529.4,12.0 540.0,13.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.1" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">46.04 µs</text><text x="837" y="37">44.75 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.972</text></g></g>
+<polyline points="441.0,12.0 450.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.3 486.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,13.1 540.0,12.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.9" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">48.87 µs</text><text x="837" y="37">49.07 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.007</text></g></g>
 <g transform="translate(0 1288)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/16</text>
-<polyline points="529.4,12.0 540.0,13.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.3" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">46.61 µs</text><text x="837" y="37">44.98 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.964</text></g></g>
+<polyline points="441.0,12.0 450.0,12.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.9 540.0,12.8" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.8" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">50.35 µs</text><text x="837" y="37">50.53 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.001</text></g></g>
 <g transform="translate(0 1350)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/17</text>
-<polyline points="529.4,12.0 540.0,13.5" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.5" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">48.00 µs</text><text x="837" y="37">46.11 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.963</text></g></g>
+<polyline points="441.0,12.0 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.9 540.0,12.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.9" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">52.58 µs</text><text x="837" y="37">52.56 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.000</text></g></g>
 <g transform="translate(0 1412)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/24</text>
-<polyline points="529.4,12.0 540.0,13.3" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.3" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">58.06 µs</text><text x="837" y="37">56.13 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.967</text></g></g>
+<polyline points="441.0,12.1 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.1 486.0,12.2" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,12.6 540.0,12.1" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.1" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">59.39 µs</text><text x="837" y="37">60.13 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.010</text></g></g>
 <g transform="translate(0 1474)"><path d="M16 0H984" stroke="#2b3c50"/>
 <text x="20" y="37">run/100</text>
-<polyline points="529.4,12.0 540.0,12.9" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="12.9" r="4" fill="#79c6ff"/>
-<g text-anchor="end"><text x="690" y="37">202.61 µs</text><text x="837" y="37">197.96 µs</text>
-<text x="975" y="37" fill="#edf3fa">0.977</text></g></g>
+<polyline points="441.0,12.8 450.0,12.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="477.0,12.2 486.0,13.0" stroke="#79c6ff" stroke-width="2.5" fill="none"/><polyline points="531.0,13.6 540.0,13.6" stroke="#79c6ff" stroke-width="2.5" fill="none"/><path d="M360 50H540" stroke="#465b72"/><circle cx="540" cy="13.6" r="4" fill="#79c6ff"/>
+<g text-anchor="end"><text x="690" y="37">216.26 µs</text><text x="837" y="37">216.49 µs</text>
+<text x="975" y="37" fill="#edf3fa">1.001</text></g></g>
 </g></svg>
