@@ -1256,12 +1256,15 @@ module Naraku
         # How every path begins with `.*`: `PREFILTER_ONCE` if each `.` reads newlines
         # and has nothing before it, `PREFILTER_NEXT_LINE` if not. If the matching fails
         # from a position, it fails from those up to the next newline, unless a
-        # capture around `.*` is referred to.
+        # capture around `.*` is referred to. With `PREFILTER_ONCE_FROM_LINE` too if
+        # each `.` reads newlines but `^` is before it: a failure from the head of a line
+        # is a failure from each head after it.
         #
         #: () -> Runtime::prefilter_flag_t
         def dot_star
           found = false
           once = true
+          once_from_line = true
           n = @ir.blocks.size
           seen = Array.new(2 * n, false)
           queue = [[0, false]] #: Array[entered]
@@ -1275,6 +1278,7 @@ module Naraku
             if dot
               found = true
               once = false unless dot.is_a?(IR::Any) && !line
+              once_from_line = false unless dot.is_a?(IR::Any)
               next
             end
             ops = @ir.blocks[block].ops
@@ -1295,7 +1299,9 @@ module Naraku
           end
           return 0 unless found
 
-          once ? Runtime::PREFILTER_ONCE : Runtime::PREFILTER_NEXT_LINE
+          return Runtime::PREFILTER_ONCE if once
+
+          once_from_line ? Runtime::PREFILTER_NEXT_LINE | Runtime::PREFILTER_ONCE_FROM_LINE : Runtime::PREFILTER_NEXT_LINE
         end
 
         #: (IR::op op) -> bool

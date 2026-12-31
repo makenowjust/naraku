@@ -2470,7 +2470,9 @@ static bool ink_prefilter_reader_push_next_blocks(
  * How every path begins with `.*`: `PREFILTER_ONCE` if each `.` reads newlines
  * and has nothing before it, `PREFILTER_NEXT_LINE` if not. If the matching fails
  * from a position, it fails from those up to the next newline, unless a
- * capture around `.*` is referred to.
+ * capture around `.*` is referred to. With `PREFILTER_ONCE_FROM_LINE` too if
+ * each `.` reads newlines but `^` is before it: a failure from the head of a line
+ * is a failure from each head after it.
  */
 static ink_prefilter_flag_t
 ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
@@ -2479,6 +2481,7 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   ink_prefilter_flag_t returned = 0;
   bool found = false;
   bool once = true;
+  bool once_from_line = true;
   size_t n = self->ir->blocks.len;
   INK_ASSERT(n <= SIZE_MAX / 2);
   ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, 2 * n, false);
@@ -2514,6 +2517,9 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       found = true;
       if (!(dot.tag == INK_IR_OP_ANY && !line)) {
         once = false;
+      }
+      if (dot.tag != INK_IR_OP_ANY) {
+        once_from_line = false;
       }
       continue;
     }
@@ -2579,7 +2585,11 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
     returned = 0;
     goto leave;
   }
-  returned = once ? INK_PREFILTER_ONCE : INK_PREFILTER_NEXT_LINE;
+  if (once) {
+    returned = INK_PREFILTER_ONCE;
+    goto leave;
+  }
+  returned = once_from_line ? INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE_FROM_LINE : INK_PREFILTER_NEXT_LINE;
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
