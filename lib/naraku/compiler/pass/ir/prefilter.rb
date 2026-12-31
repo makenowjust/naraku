@@ -1078,6 +1078,10 @@ module Naraku
         # the table.
         MAX_SEARCHED_BYTES = 3 #: usize
 
+        # More first bytes of literals than these leave a search of them with
+        # most of the positions, as `INK_PREFILTER_WEAK_BYTES` of the engine.
+        WEAK_BYTES = 32 #: usize
+
         MAX_ANCHOR_RANK = 200 #: u8
 
         # @rbs @ir: IR
@@ -1133,7 +1137,10 @@ module Naraku
               flags |= Runtime::PREFILTER_SET_LITERALS
               return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals_of_sets([columns])), flags, min_len, to_end, reach)
             end
-            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals(literals)), flags, min_len, to_end, reach)
+            joined = needle.nil? ? joined_needle(literals) : nil
+            return fixed_fields(Runtime::PREFILTER_LITERALS, @ir.str(Packing.literals(literals)), flags, min_len, to_end, reach) if joined.nil?
+
+            needle = joined
           end
 
           needle = inner_needle if needle.nil?
@@ -1603,6 +1610,44 @@ module Naraku
           return nil if columns.size <= shortest || value_of(Runtime::PREFILTER_SETS, columns, 0, columns.size) < MIN_SETS_VALUE
 
           columns
+        end
+
+        # The needle of the rarest byte of each of the literals at the beginning,
+        # when a literal of one byte makes the first bytes of all of them the
+        # check of the literals and they are many, as in `\w:|/`, and the rarest
+        # bytes are few. A match has one of them, at the distance of its place in
+        # its literal.
+        #
+        #: (Array[Array[u8]] literals) -> Needle?
+        def joined_needle(literals)
+          shortest = literals[0].size
+          longest = shortest
+          literals.each do |literal|
+            shortest = [shortest, literal.size].min
+            longest = [longest, literal.size].max
+          end
+          return nil if shortest != 1 || longest == 1
+
+          first = 0 #: byte_set
+          literals.each { first |= 1 << it[0] }
+          return nil if first.to_s(2).count('1') <= WEAK_BYTES
+
+          set = 0 #: byte_set
+          min = longest
+          max = 0 #: usize
+          literals.each do |literal|
+            at = 0 #: usize
+            literal.size.times { at = it if Prefilter.rank(literal[it], @enc) < Prefilter.rank(literal[at], @enc) }
+            set |= 1 << literal[at]
+            min = at if at < min
+            max = at if at > max
+          end
+          return nil if set.to_s(2).count('1') > MAX_SEARCHED_BYTES || zero_distance?(min, max)
+
+          sets = [set] #: Array[byte_set]
+          return nil if value_of(Runtime::PREFILTER_SETS, sets, 0, 1) < MIN_SETS_VALUE
+
+          Needle.new(Runtime::PREFILTER_SETS, sets, min, max)
         end
 
         # --------------------------------------------------------------------

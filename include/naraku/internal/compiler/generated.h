@@ -165,6 +165,12 @@
  */
 #define INK_PREFILTER_READER_MAX_SEARCHED_BYTES ((size_t)3)
 
+/**
+ * More first bytes of literals than these leave a search of them with
+ * most of the positions, as `INK_PREFILTER_WEAK_BYTES` of the engine.
+ */
+#define INK_PREFILTER_READER_WEAK_BYTES ((size_t)32)
+
 #define INK_PREFILTER_READER_MAX_ANCHOR_RANK UINT8_C(200)
 
 /**
