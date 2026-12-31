@@ -69,6 +69,10 @@ module EnginePrefilterTest
     '\s*\d' => 'literals 0 min=1',
     '[a-z]+\d' => 'literals 0 min=2',
     '.{0,2}(Tom|Sawyer)' => 'literals 0..8 head min=3',
+    '\w:|/' => 'sets 0..1 head min=1',
+    '\w:|;' => 'sets 0..1 head min=1',
+    'lab|b' => 'literals 0 min=1',
+    '[a-z]:|/' => 'literals 0 min=1',
     '([A-Za-z]awyer|[A-Za-z]inn)\s' => 'literals 1 head min=5',
   }.freeze
   FLAGS = %i[head line_head next_line once loop_before_needle head_by_units set_literals].freeze
@@ -98,6 +102,7 @@ module EnginePrefilterTest
     [UTF_8, 'あい', ["\xE3あい", 'ああい', "\x81\x82あい"]],
     [UTF_8, '[ぁ-ん]+', ['aあ', "\xE3\x81", "\xE3\x81\x82", "a\xE3"]],
     [UTF_8, 'apple|banana|cherry', ['a banana', 'cherr cherry', 'appl']],
+    [UTF_8, '\w:|/', ['ab a:b', '/ab', ':', 'a:', '-a:/', "\xE3:/", "a\n:", 'é:é', 'abc x: y']],
     [UTF_8, '(?:a|.)b', ["\xE3\x81b", 'あb', "\x80b", "\nb"]],
     [UTF_8, '\Aab', %w[ab aab]],
     [UTF_8, '(?=a)\Gab', %w[ab aab]],
